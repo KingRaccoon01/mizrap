@@ -11,7 +11,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from notacikar import cikar  # noqa: E402
 from notacikar.enstruman import baglama_perde, parmakla, profil_al, sigdir  # noqa: E402
-from notacikar.veri import Nota  # noqa: E402
+from notacikar.melodi import oktav_duzelt, temizle  # noqa: E402
+from notacikar.ritim import nicemle  # noqa: E402
+from notacikar.veri import HamNota, Nota  # noqa: E402
 
 SR = 22050
 BPM = 100
@@ -96,6 +98,54 @@ def test_parmaklama_sicramayi_azaltir():
     parmakla(notalar, pr)
     konum = [n.perde for n in notalar if n.perde]
     assert max(konum) - min(konum) <= 4, [(n.tel, n.perde) for n in notalar]
+
+
+def test_parmaklama_tutarli_ve_acik_tel():
+    # bağlama düzeni (alt La3, orta Sol3, üst Re3): Re4 hep aynı yerde, Sol3 açık orta telde, el az kayar
+    pr = profil_al("baglama", "baglama")
+    dizi = [69, 67, 69, 62, 55, 62, 64, 62, 60, 62, 55, 57, 62, 69, 62]
+    notalar = [Nota(i, 1, m, 1, 0, 0) for i, m in enumerate(dizi)]
+    kayma = parmakla(notalar, pr)
+    yer = {}
+    for n in notalar:
+        yer.setdefault(n.midi, set()).add((n.tel, n.perde))
+    assert all(len(v) == 1 for v in yer.values()), yer
+    assert yer[55] == {(1, 0)} and yer[57] == {(0, 0)}, yer  # açık teller
+    assert kayma <= 2, kayma
+
+
+def _ham(bas, sure, midi, atak=0.95, siddet=0.6):
+    return HamNota(bas, bas + sure, midi, siddet, atak)
+
+
+def test_temizle_oktav_parcalanma_sus():
+    a = 0.1  # 16'lık (sn)
+    ns = [_ham(0.0, 0.4, 60), _ham(0.4, 0.4, 62), _ham(0.8, 0.4, 64),
+          _ham(1.2, 0.4, 77),                                         # oktav hatası: Fa4 (65) olmalı
+          _ham(1.6, 0.4, 67),
+          _ham(2.0, 0.3, 69), _ham(2.3, 0.3, 69, atak=0.5), _ham(2.6, 0.3, 69, atak=0.55),  # parçalanmış uzun La
+          _ham(2.9, 0.1, 50, atak=0.2),                               # kısa ataksız kırıntı
+          _ham(3.0, 0.4, 69), _ham(3.4, 0.4, 69, atak=0.9)]           # gerçek tekrarlar (güçlü atak)
+    t = temizle(ns, a)
+    assert [n.midi for n in t] == [60, 62, 64, 65, 67, 69, 69, 69], [n.midi for n in t]
+    assert abs(t[5].bit_sn - 2.9) < 1e-9  # üç parça tek nota
+    # gerçek oktav sıçramalı kesit (4+ nota) korunur
+    yuksek = [_ham(i * 0.4, 0.4, m) for i, m in enumerate([60, 62, 64, 72, 74, 76, 77, 76])]
+    assert [n.midi for n in temizle(yuksek, a)] == [60, 62, 64, 72, 74, 76, 77, 76]
+    # hakem örneği La4→Re3→La3: Re3 oktav kaçamağı; aralık verilince aralık dışına çıkılmaz
+    assert oktav_duzelt([69, 69, 50, 57]) == [69, 69, 62, 57]
+    assert oktav_duzelt([45, 81, 69], lo=50, hi=76) == [57, 69, 69]
+
+
+def test_nicemle_sekizlik_ve_legato():
+    # 120 BPM, 16'lık = 0.125 sn. Kayık başlangıç (2.45 adım) 8'liğe (2) çekilir; tam 16'lık (5.0) kalır;
+    # kısa boşluk doldurulur; 16'lık zayıf süs öncekine katılır
+    a = 0.125
+    h = [_ham(0.0, 1.5 * a, 60), _ham(2.45 * a, 2.4 * a, 62), _ham(5.0 * a, 3 * a, 64),
+         _ham(8.0 * a, 1.0 * a, 65, siddet=0.2), _ham(9.0 * a, 4 * a, 67)]
+    ns = nicemle(h, 120, 0.0)
+    assert [(n.bas, n.sure, n.midi) for n in ns] == [(0, 2, 60), (2, 3, 62), (5, 4, 64), (9, 4, 67)], \
+        [(n.bas, n.sure, n.midi) for n in ns]
 
 
 if __name__ == "__main__":

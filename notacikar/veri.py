@@ -28,6 +28,7 @@ class HamNota:
     bit_sn: float
     midi: int
     siddet: float  # 0-1, modelin nota olasılığı ortalaması (gerçek ses şiddeti değil)
+    atak: float = 1.0  # 0-1, başlangıç karesindeki onset olasılığı (düşük = atak yok, önceki notanın devamı olabilir)
 
 
 @dataclass

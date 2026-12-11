@@ -8,7 +8,7 @@ yanlış tespitler melodiyi parçalar. Bu yüzden:
      Başka notaya geçiş, aralık büyüdükçe artan bir ceza öder → süreklilik; melodi akorlar arasında zıplamaz.
   3. Yalnız kendi başlangıcından itibaren seçilen notalar kalır: başka bir notanın bittiği yerde "devralınan"
      tutulmuş eşlik kuyrukları melodi sayılmaz (melodi notaları ataklıdır).
-Parametreler sentetik testlerle ayarlandı; gerçek parçada --ayir ile kök ayırma ayrımı belirgin iyileştirir.
+Parametreler sentetik testlerle ayarlandı. Ardından `temizle` (süs, oktav, parçalanma) çalınabilirlik için sadeleştirir.
 """
 from __future__ import annotations
 
@@ -82,5 +82,66 @@ def melodi_ayikla(notalar: list[HamNota], min_sure: float = 0.09, siddet_orani: 
         if i == -1 or abs(b - bas[i]) > 2 or (t - b) / FPS < min_sure:
             continue
         n = ns[i]
-        cikti.append(HamNota(n.bas_sn, min(n.bit_sn, t / FPS), n.midi, n.siddet))
+        cikti.append(HamNota(n.bas_sn, min(n.bit_sn, t / FPS), n.midi, n.siddet, n.atak))
     return cikti
+
+
+def temizle(notalar: list[HamNota], adim_sn: float, sus_atak: float = 0.35, devam_atak: float = 0.7,
+            oktav_cezasi: float = 6.0) -> list[HamNota]:
+    """Ayıklanmış melodiyi çalınabilir hâle yaklaştırır (adim_sn = bir 16'lık, sn). Sırayla:
+    1. Süs/yanlış tespit: 8'likten kısa VE ataksız (onset olasılığı < sus_atak) notalar atılır; bunlar çoğunlukla
+       modelin onset'siz yakaladığı eşlik/harmonik kırıntılarıdır.
+    2. Oktav: model ve skyline sık oktav şaşırır. Her nota için ±1 oktav katlama Viterbi ile tüm dizi birlikte
+       seçilir: katlama oktav_cezasi öder, 7 yarım tonu aşan her sıçrama aşan kadar. Tek/iki notalık oktav
+       kaçamakları geri katlanır; uzun bir kesitin register değişimi (ceza kesit boyunca birikir) ve tek bir gerçek
+       oktav sıçraması (aşım 5 < ceza) korunur.
+    3. Parçalanma: aynı perdenin bitişik (boşluk < yarım 16'lık) ve zayıf ataklı (< devam_atak) devamı öncekine
+       eklenir. Gerçek tekrar yeniden vurulduğu için atağı yüksektir (sentetikte ~0.95) ve ayrı kalır."""
+    def birlestir(ns):
+        cikti: list[HamNota] = []
+        for n in ns:
+            o = cikti[-1] if cikti else None
+            if o and o.midi == n.midi and n.bas_sn - o.bit_sn < adim_sn / 2 and n.atak < devam_atak:
+                o.bit_sn = max(o.bit_sn, n.bit_sn)
+            else:
+                cikti.append(n)
+        return cikti
+
+    # birleştirme oktavdan önce de: aynı perdenin parçaları oktav kararında birbirini komşu sayıp kaymasın
+    ns = birlestir([HamNota(n.bas_sn, n.bit_sn, n.midi, n.siddet, n.atak) for n in notalar
+                    if not (n.bit_sn - n.bas_sn < 2 * adim_sn and n.atak < sus_atak)])
+    for n, m in zip(ns, oktav_duzelt([n.midi for n in ns], oktav_cezasi)):
+        n.midi = m
+    return birlestir(ns)
+
+
+def oktav_duzelt(perdeler: list[int], ceza: float = 6.0, lo: int | None = None, hi: int | None = None) -> list[int]:
+    """Her perde için -1/0/+1 oktav Viterbi ile tüm dizi birlikte seçilir: katlama ceza öder, 7 yarım tonu aşan her
+    sıçrama aşan kadar. lo/hi verilirse önce aralığa katlanır ve aday aralık dışına çıkamaz."""
+    taban = []
+    for m in perdeler:
+        while lo is not None and m < lo:
+            m += 12
+        while hi is not None and m > hi:
+            m -= 12
+        taban.append(m)
+    aday = [[(m + k, ceza * (k != 0)) for k in (0, -12, 12)
+             if (lo is None or m + k >= lo) and (hi is None or m + k <= hi)] for m in taban]
+    if not aday:
+        return []
+    maliyet, geri = [c for _, c in aday[0]], []
+    for onc, sim in zip(aday, aday[1:]):
+        yeni, bp = [], []
+        for m, c in sim:
+            t = [maliyet[j] + max(0, abs(m - p) - 7) for j, (p, _) in enumerate(onc)]
+            j = int(np.argmin(t))
+            yeni.append(t[j] + c)
+            bp.append(j)
+        maliyet = yeni
+        geri.append(bp)
+    j, cikti = int(np.argmin(maliyet)), []
+    for i in range(len(aday) - 1, -1, -1):
+        cikti.append(aday[i][j][0])
+        if i:
+            j = geri[i - 1][j]
+    return cikti[::-1]

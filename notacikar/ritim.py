@@ -46,17 +46,38 @@ def faz_tahmin(baslar: list[float], agirlik: list[float], bpm: float, adim_per_v
     return float(vurus0 - np.ceil((vurus0 - b.min() - adim / 2) / olcu) * olcu)
 
 
-def nicemle(melodi: list[HamNota], bpm: float, baslangic_sn: float, adim_per_vurus: int = 4) -> list[Nota]:
+def _yerlestir(x: float, tek_cezasi: float) -> int:
+    """x (adım, ondalıklı) → ızgara adımı. Tek adımlar (8'lik ızgara dışı 16'lıklar) tek_cezasi kadar pahalı:
+    tam 16'lığa oturan başlangıç kalır, iki ızgara arasında kayık duran 8'liğe/vuruşa çekilir."""
+    return min((int(np.floor(x)), int(np.ceil(x))), key=lambda k: abs(x - k) + tek_cezasi * (k % 2))
+
+
+def nicemle(melodi: list[HamNota], bpm: float, baslangic_sn: float, adim_per_vurus: int = 4,
+            tek_cezasi: float = 0.3, legato: int = 2) -> list[Nota]:
+    """Başlangıç ve bitişleri ızgaraya oturtur. Sonraki notadan önceki legato adımdan kısa boşluklar (tespitin
+    erken kestiği kuyruklar) doldurulur: çalınabilir taslakta 16'lık suslar gürültüdür."""
     adim = 60 / bpm / adim_per_vurus
     notalar: list[Nota] = []
     for h in sorted(melodi, key=lambda h: h.bas_sn):
-        b = int(round((h.bas_sn - baslangic_sn) / adim))
-        e = max(b + 1, int(round((h.bit_sn - baslangic_sn) / adim)))
+        b = _yerlestir((h.bas_sn - baslangic_sn) / adim, tek_cezasi)
+        e = max(b + 1, _yerlestir((h.bit_sn - baslangic_sn) / adim, tek_cezasi))
         if notalar and notalar[-1].bas == b:  # aynı adıma iki nota: güçlü olan kalır
             if h.siddet <= notalar[-1].siddet:
                 continue
             notalar.pop()
         notalar.append(Nota(b, e - b, h.midi, h.siddet, h.bas_sn, h.bit_sn - h.bas_sn))
-    for a, s in zip(notalar, notalar[1:]):  # tek ses: üst üste binmeyi kes
-        a.sure = max(1, min(a.sure, s.bas - a.bas))
-    return notalar
+    for a, s in zip(notalar, notalar[1:]):  # tek ses: üst üste binmeyi kes, kısa boşluğu doldur
+        son = a.bas + a.sure
+        a.sure = max(1, s.bas - a.bas if son > s.bas or s.bas - son < legato else a.sure)
+    # Süs: 16'lık süreli, iki komşusundan zayıf ya da öncekinin tekrarı olan nota öncekine katılır
+    cikti = notalar[:1]
+    for i in range(1, len(notalar)):
+        a, n = cikti[-1], notalar[i]
+        s = notalar[i + 1] if i + 1 < len(notalar) else None
+        if (n.sure == 1 and a.bas + a.sure == n.bas
+                and (n.midi == a.midi or (s is not None and n.siddet < min(a.siddet, s.siddet)))):
+            a.sure += n.sure
+            a.sure_sn = n.bas_sn + n.sure_sn - a.bas_sn
+        else:
+            cikti.append(n)
+    return cikti

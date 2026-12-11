@@ -15,6 +15,7 @@ def ses_to_parca(audio: np.ndarray, enstruman_adi: str = "baglama", duzen: str |
         return Parca([], bpm or 120.0, adim_per_vurus)
     # Tempo tüm notalardan (eşlik ritmi de bilgi taşır), faz melodiden
     bpm = bpm or ritim.tempo_tahmin([n.bas_sn for n in tum], [n.siddet for n in tum])
+    mel = melodi.temizle(mel, 60 / bpm / adim_per_vurus)
     t0 = ritim.faz_tahmin([n.bas_sn for n in mel], [n.siddet for n in mel], bpm, adim_per_vurus)
     notalar = ritim.nicemle(mel, bpm, t0, adim_per_vurus)
     p = enstruman.profil_al(enstruman_adi, duzen)

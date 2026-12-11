@@ -46,6 +46,21 @@ def test_html_ve_yazma():
         assert [y.suffix for y in ys] == [".musicxml", ".mid", ".html"] and all(y.stat().st_size > 0 for y in ys)
 
 
+def test_tel_numarasi_tizden_pese():
+    # kara düzen: alt La3 (57) > üst Sol3 (55) > orta Re3 (50) → MusicXML string 1/2/3 = alt/üst/orta
+    n = lambda bas, tel, perde, midi: Nota(bas, 4, midi, 0.8, 0, 0, tel, perde)
+    p = Parca([n(0, 0, 0, 57), n(4, 1, 0, 50), n(8, 2, 0, 55)], 100, 4, 4, 0.0, "baglama", "kara", 0,
+              ["alt (La)", "orta (Re)", "üst (Sol)"])
+    k = ET.fromstring(musicxml(p).split("?>", 1)[1])
+    assert [int(e.text) for e in k.iter("string")] == [1, 3, 2]
+    h = html_tab(p)
+    assert h.index("alt (La)</td>") < h.index("üst (Sol)</td>") < h.index("orta (Re)</td>")  # en tiz tel üstte
+    # gitar: tel 0 = Mi4 zaten en tiz → string = tel + 1
+    g = Parca([Nota(0, 4, 64, 0.8, 0, 0, 0, 0), Nota(4, 4, 40, 0.8, 0, 0, 5, 0)], 100, 4, 4, 0.0, "gitar", "standart",
+              0, ["1", "2", "3", "4", "5", "6"])
+    assert [int(e.text) for e in ET.fromstring(musicxml(g).split("?>", 1)[1]).iter("string")] == [1, 6]
+
+
 if __name__ == "__main__":
     for ad, f in sorted(globals().items()):
         if ad.startswith("test_"):

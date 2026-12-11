@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 from html import escape
 from pathlib import Path
 
+from .enstruman import PROFILLER
 from .veri import Nota, Parca, midi_ad
 
 # 16'lık adım sayısı -> (MusicXML type, nokta sayısı); büyükten küçüğe bölmek için sıralı
@@ -38,6 +39,16 @@ def _tek_ses(p: Parca) -> list[tuple[Nota, int]]:
         if son > n.bas:
             out.append((n, son))
     return out
+
+
+def _tel_sirasi(p: Parca) -> list[int]:
+    """Tel indeksleri, en tizden en pese. MusicXML/MuseScore'da string 1 = en tiz tel, tabda da en tiz tel üstte;
+    bağlamada alt/orta/üst adları perdeye göre sıralı değil (kara düzende orta en pes), bu yüzden açık tel perdesine
+    göre sıralanır. Profil bilinmiyorsa liste sırası."""
+    pr = PROFILLER.get((p.enstruman, p.duzen))
+    if pr is None or len(pr.teller) != len(p.teller):
+        return list(range(len(p.teller)))
+    return sorted(range(len(pr.teller)), key=lambda i: -pr.teller[i][1])
 
 
 def _bol(sure: int) -> list[tuple[int, str, int]]:
@@ -85,6 +96,7 @@ def _olculer(p: Parca) -> list[list[tuple[int, int, Nota | None, bool, bool]]]:
 
 def musicxml(p: Parca, baslik: str = "") -> str:
     olculer = _olculer(p)
+    tel_no = {t: i + 1 for i, t in enumerate(_tel_sirasi(p))}
     kok = ET.Element("score-partwise", version="3.1")
     ET.SubElement(kok, "work").append(_el("work-title", baslik or p.enstruman or "Nota"))
     pl = ET.SubElement(ET.SubElement(kok, "part-list"), "score-part", id="P1")
@@ -140,10 +152,10 @@ def musicxml(p: Parca, baslik: str = "") -> str:
                 if nt is None:
                     nt = ET.SubElement(ne, "notations")
                 tk = ET.SubElement(nt, "technical")
-                tk.append(_el("string", nota.tel + 1))
+                tk.append(_el("string", tel_no.get(nota.tel, nota.tel + 1)))
                 tk.append(_el("fret", nota.perde))
                 ly = ET.SubElement(ne, "lyric")
-                ly.append(_el("text", f"{nota.tel + 1}/{nota.perde}"))
+                ly.append(_el("text", f"{tel_no.get(nota.tel, nota.tel + 1)}/{nota.perde}"))
     ET.indent(kok)
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'
             '<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN" '
@@ -198,8 +210,7 @@ def html_tab(p: Parca, kaynak: str = "") -> str:
     om = _kontrol(p)
     notalar = _tek_ses(p)
     nsay = max(1, -(-max((s for _, s in notalar), default=0) // om))
-    teller = p.teller or ["?"]
-    # tab konvansiyonu: üstte en tiz tel; teller listesi alt->üst ya da 1..N sırasına göre geldiği gibi
+    teller = [(i, p.teller[i]) for i in _tel_sirasi(p)] or [(0, "?")]  # tab geleneği: en tiz tel üstte
     parca = [
         "<!DOCTYPE html><html lang=tr><head><meta charset=utf-8>",
         f"<title>{escape(kaynak or 'Perde tabı')}</title><style>{_CSS}</style></head><body>",
@@ -216,7 +227,7 @@ def html_tab(p: Parca, kaynak: str = "") -> str:
         satir.append("<tr class=ad><td class=e>Nota" + "".join(
             f"<td class=n>{escape(midi_ad(hucre[k].midi))}</td>" if k in hucre else "<td></td>" for k in range(om))
             + "</tr>")
-        for ti, ad in enumerate(teller):
+        for ti, ad in teller:
             satir.append(f"<tr><td class=e>{escape(ad)}</td>" + "".join(
                 f"<td class=n>{hucre[k].perde}</td>" if k in hucre and hucre[k].tel == ti
                 else ("<td></td>" if k % p.adim_per_vurus else "<td class=sol></td>") for k in range(om)) + "</tr>")

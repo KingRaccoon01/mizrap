@@ -90,7 +90,7 @@ def notalara_cevir(kare: np.ndarray, onset: np.ndarray, zaman: np.ndarray, onset
     olaylar = []
 
     def ekle(b, e, f):
-        olaylar.append((b, e, f, float(kare[b:e, f].mean())))
+        olaylar.append((b, e, f, float(kare[b:e, f].mean()), float(onset[b, f])))
 
     for b, f in sorted(zip(ts, fs), reverse=True):
         if b >= T - 1:
@@ -127,7 +127,7 @@ def notalara_cevir(kare: np.ndarray, onset: np.ndarray, zaman: np.ndarray, onset
 
     son = zaman[-1] + 1 / FPS
     zt = lambda j: float(zaman[j]) if j < T else float(son)
-    return sorted((HamNota(zt(b), zt(e), int(f) + MIDI_EN_DUSUK, a) for b, e, f, a in olaylar),
+    return sorted((HamNota(zt(b), zt(e), int(f) + MIDI_EN_DUSUK, a, o) for b, e, f, a, o in olaylar),
                   key=lambda n: (n.bas_sn, n.midi))
 
 

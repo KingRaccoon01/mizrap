@@ -13,7 +13,7 @@ def main(argv=None):
     ap.add_argument("dosya")
     ap.add_argument("--enstruman", default="baglama", choices=sorted({e for e, _ in PROFILLER}))
     ap.add_argument("--duzen", help="baglama: baglama|kara|misket; gitar: standart")
-    ap.add_argument("--ayir", action="store_true", help="Demucs ile davul/bas'ı ayıkla (model ilk kullanımda ~80 MB iner)")
+    ap.add_argument("--ayir", action="store_true", help="Demucs ile davul/bas'ı ayıkla (htdemucs modeli ilk kullanımda ~84 MB iner)")
     ap.add_argument("--transpoze", type=int, help="yarım ton; verilmezse otomatik oktav kaydırma")
     ap.add_argument("--bpm", type=float, help="tempo tahminini geçersiz kıl")
     ap.add_argument("--cikti", help="MusicXML/MIDI/HTML klasörü (varsayılan: ses dosyasının yanında <ad>_nota/)")

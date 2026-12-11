@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .melodi import oktav_duzelt
 from .veri import Nota
 
 _BAGLAMA_OKTAV = [0, 1, 3, 4, 6, 7, 8, 10, 11, 13, 14, 16]
@@ -68,7 +69,7 @@ def profil_al(enstruman: str, duzen: str | None = None) -> Profil:
 def sigdir(notalar: list[Nota], profil: Profil, transpoze: int | None = None) -> int:
     """Notaları yerinde kaydırır, uygulanan genel kaydırmayı döndürür.
     transpoze verilmezse aralığa en çok notayı sokan oktav kaydırması seçilir (eşitlikte melodi ortası aralık
-    ortasına yakın olan); yine de dışarıda kalan tek tek notalar oktav oktav içeri katlanır."""
+    ortasına yakın olan); dışarıda kalan ya da komşularından oktav kaçamağı yapan notalar katlanır (oktav_duzelt)."""
     lo, hi = profil.aralik
     if transpoze is None and notalar:
         ms = sorted(n.midi for n in notalar)
@@ -78,48 +79,61 @@ def sigdir(notalar: list[Nota], profil: Profil, transpoze: int | None = None) ->
             return sum(lo <= m + k <= hi for m in ms), -abs(orta + k - hedef)
         transpoze = max(range(-48, 49, 12), key=puan)
     transpoze = transpoze or 0
-    for n in notalar:
-        n.midi += transpoze
-        while n.midi < lo:
-            n.midi += 12
-        while n.midi > hi:
-            n.midi -= 12
+    # Aralık dışı notalar içeri katlanır, hangi oktava katlanacağı komşulara göre dizi boyunca seçilir. Ceza temizle'deki
+    # 6'dan düşük: dar sapta büyük sıçrama çalınabilirliği bozar; yine de ≥3 notalık gerçek register değişimi kalır.
+    for n, m in zip(notalar, oktav_duzelt([n.midi + transpoze for n in notalar], 2.0, lo, hi)):
+        n.midi = m
     return transpoze
 
 
 ACIKLIK = 3  # 4 parmak: el kaymadan 4 yarım ton (ilk parmak + 3) kapsar
 
 
-def parmakla(notalar: list[Nota], profil: Profil, konum_cezasi: float = 0.05, tel_cezasi: float = 0.3) -> None:
-    """Her notaya (tel, perde) atar. Viterbi; durum = (tel, yarım ton) + el konumu. Maliyet = el kayması
-    (yarım ton) + tel değişimi + yüksek konum eğilimi. Açık tel el konumunu bozmaz.
-    shortcut: durum başına tek el konumu tutulur (açgözlü), tam doğru değil; tab yazıcısında sorun çıkarsa genişlet."""
+def parmakla(notalar: list[Nota], profil: Profil, kaydirma: float = 3.0, mesafe: float = 0.1, perdeli: float = 0.25,
+             tel_cezasi: float = 0.3, konum_cezasi: float = 0.05, tutarlilik: float = 3.0) -> int:
+    """Her notaya (tel, perde) atar, el konumu değişim sayısını döndürür.
+    Tüm dizi birlikte Viterbi ile çözülür; durum = (tel, yarım ton, el konumu h). El, h..h+ACIKLIK yarım tonu
+    kaymadan kapsar; açık tel eli bırakır (h taşınır). Maliyet: her el kayması kaydirma + mesafe*|Δh| (kayma
+    sayısı önce gelir), perdeli nota (açık tel tercih), tel değişimi, yüksek konum. İki geçiş: ilkinde her perdenin
+    en sık çalındığı yer bulunur, ikincisinde o perdeyi başka yerde çalmak tutarlilik cezası öder (aynı nota
+    parça boyunca aynı yerde)."""
     adaylar = [[(i, n.midi - m) for i, (_, m) in enumerate(profil.teller) if 0 <= n.midi - m <= profil.max_yarim_ton]
                for n in notalar]
-    onceki: dict = {None: (0.0, None)}  # durum (tel, yarım ton) -> (maliyet, önceki el konumu)
-    geri = []
-    for ad in adaylar:
-        if not ad:  # çalınamayan nota (sigdir sonrası olmamalı): zinciri koparma, atla
-            p = min(onceki, key=lambda k: onceki[k][0])
-            geri.append({None: p})
-            onceki = {None: (onceki[p][0], None)}
-            continue
-        yeni, bp = {}, {}
-        for d in ad:
-            en = None
-            for p, (c, el) in onceki.items():
-                yeni_el, hareket = el, 0
-                if d[1] > 0:  # el, el..el+ACIKLIK yarım tonu kaydırmadan kapsar; dışına çıkınca kayar
-                    yeni_el = d[1] if el is None or d[1] < el else max(el, d[1] - ACIKLIK)
-                    hareket = 0 if el is None else abs(yeni_el - el)
-                c2 = c + hareket + (tel_cezasi if p and p[0] != d[0] else 0) + konum_cezasi * d[1]
-                if en is None or c2 < en[0]:
-                    en = (c2, yeni_el, p)
-            yeni[d], bp[d] = (en[0], en[1]), en[2]
-        geri.append(bp)
-        onceki = yeni
-    d = min(onceki, key=lambda k: onceki[k][0])
-    for i in range(len(notalar) - 1, -1, -1):
+
+    def coz(tercih):
+        onceki: dict = {(None, None): 0.0}  # ((tel, yarım ton) | None, el konumu | None) -> maliyet
+        geri = []
+        for n, ad in zip(notalar, adaylar):
+            yeni, bp = {}, {}
+            for p, hp in onceki:
+                c = onceki[(p, hp)]
+                for d in ad or [None]:  # çalınamayan nota (sigdir sonrası olmamalı): zinciri koparma
+                    if d is None:
+                        hs, ek = [hp], 0.0
+                    else:
+                        hs = [hp] if d[1] == 0 else range(max(1, d[1] - ACIKLIK), d[1] + 1)
+                        ek = ((perdeli if d[1] else 0) + konum_cezasi * d[1]
+                              + (tel_cezasi if p and p[0] != d[0] else 0)
+                              + (tutarlilik if tercih.get(n.midi, d) != d else 0))
+                    for h in hs:
+                        c2 = c + ek + (kaydirma + mesafe * abs(h - hp) if None not in (h, hp) and h != hp else 0)
+                        if (d, h) not in yeni or c2 < yeni[(d, h)]:
+                            yeni[(d, h)], bp[(d, h)] = c2, (p, hp)
+            geri.append(bp)
+            onceki = yeni
+        s = min(onceki, key=onceki.get)
+        yol = []
+        for bp in reversed(geri):
+            yol.append(s)
+            s = bp[s]
+        return yol[::-1]
+
+    sayac: dict = {}
+    for n, (d, _) in zip(notalar, coz({})):
         if d is not None:
-            notalar[i].tel, notalar[i].perde = d[0], profil.perde(d[1])
-        d = geri[i][d]
+            sayac.setdefault(n.midi, {}).setdefault(d, 0)
+            sayac[n.midi][d] += 1
+    yol = coz({m: max(c, key=c.get) for m, c in sayac.items()})
+    for n, (d, _) in zip(notalar, yol):
+        n.tel, n.perde = (d[0], profil.perde(d[1])) if d is not None else (None, None)
+    return sum(1 for (_, a), (_, b) in zip(yol, yol[1:]) if None not in (a, b) and a != b)
