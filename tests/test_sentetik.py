@@ -222,6 +222,23 @@ def _orta_atakli_tekrar():
     return (y / np.abs(y).max() * 0.8).astype(np.float32)
 
 
+def test_sigdir_iki_mod_ayni_oktav():
+    # Aynı melodi: sade hâli temiz uzun notalar; güvenli hâli ek olarak kısa oktav-üstü kırıntılar taşır.
+    # Eski ölçüt ("aralığa en çok nota") ikisine bir oktav farklı transpoze veriyordu (Raiden: -12 / 0).
+    pr = profil_al("baglama", "baglama")
+    ana = [62, 64, 65, 67, 69, 70, 72, 70, 67, 65]
+    sade = [Nota(4 * i, 4, m, 1, 0, 0) for i, m in enumerate(ana)]
+    guvenli = [Nota(4 * i, 4, m, 1, 0, 0) for i, m in enumerate(ana)] + \
+        [Nota(40 + i, 1, m, 1, 0, 0) for i, m in enumerate([79, 81, 82, 84, 79, 81, 82, 84, 81, 79, 86])]
+    assert sigdir(sade, pr) == sigdir(guvenli, pr) == 0
+    # melodi iki oktav aşağıda/yukarıda olsa da iki küme birlikte kayar
+    for k in (-24, 24):
+        def kume(ek):  # sigdir yerinde değiştirir: her çağrıya taze nota
+            return [Nota(4 * i, 4, m + k, 1, 0, 0) for i, m in enumerate(ana)] + \
+                [Nota(40 + i, 1, m + k, 1, 0, 0) for i, m in enumerate(ek)]
+        assert sigdir(kume([]), pr) == sigdir(kume([79, 81, 84, 86]), pr) == -k
+
+
 def test_orta_atakli_tekrar_guvenli_ve_sade():
     ses = _orta_atakli_tekrar()
     kw = dict(enstruman_adi="gitar", transpoze=0, bpm=BPM)

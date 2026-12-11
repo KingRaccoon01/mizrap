@@ -18,7 +18,7 @@ LIMIT = 100 * 1024 * 1024
 TURLER = {".html": "text/html; charset=utf-8", ".musicxml": "application/vnd.recordare.musicxml+xml", ".mid": "audio/midi"}
 
 SAYFA = r"""<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mızrap</title><style>
+<title>Mızrap</title><link rel="icon" href="data:image/svg+xml,__FAVICON__"><style>
 :root{--zemin:#0a0c1a;--yuz:#121631;--yuz2:#1a1f45;--cizgi:#2b3170;--yazi:#e9ecff;--sonuk:#a4abd6;--mor:#8b7bff;--mavi:#43b0ff;--hata:#ff8fa3;--iyi:#7ff0c0}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;font:17px/1.55 "Segoe UI",system-ui,sans-serif;color:var(--yazi);
@@ -53,9 +53,9 @@ fieldset{border:0;margin:1.4rem 0 0;padding:0}legend{padding:0;margin-bottom:.5r
 #git{margin-top:1.6rem;font:700 1.15rem "Segoe UI",system-ui,sans-serif;color:#fff;border:0;border-radius:14px;padding:.9rem 2.2rem;cursor:pointer;background:linear-gradient(135deg,var(--mor),#2f8bff);box-shadow:0 8px 30px #5b6cff66;display:inline-flex;gap:.6rem;align-items:center}
 #git:hover:not(:disabled){filter:brightness(1.12)}#git:disabled{opacity:.55;cursor:progress}
 #git:focus-visible,a.indir:focus-visible{outline:3px solid #fff;outline-offset:3px}
-#durum{margin-top:1.4rem;min-height:1.6rem;font-weight:600}
+#is{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem 1rem;margin-top:1.4rem;min-height:1.6rem;font-weight:600}
 #durum.hata{color:var(--hata)}
-#durum.calis{display:flex;align-items:center;gap:1rem;color:var(--sonuk)}
+#is.calis{color:var(--sonuk)}#is:not(.calis) .tel{display:none}
 .tel{width:90px;height:34px;flex:none}.tel path{fill:none;stroke:var(--mavi);stroke-width:2;stroke-linecap:round;animation:titre 1s ease-in-out infinite alternate}
 .tel path:nth-child(2){animation-delay:.2s;stroke:var(--mor)}.tel path:nth-child(3){animation-delay:.4s}
 @keyframes titre{from{transform:translateY(-3px)}to{transform:translateY(3px)}}
@@ -68,9 +68,7 @@ iframe{width:100%;height:520px;border:1px solid var(--cizgi);border-radius:12px;
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <main>
-<header><svg viewBox="0 0 72 72" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9b0ff"/><stop offset="1" stop-color="#43b0ff"/></linearGradient></defs>
-<g stroke="#6f78d8" stroke-width="1.6"><path d="M6 20h60M6 36h60M6 52h60"/></g><g stroke="#2b3170" stroke-width="2"><path d="M22 12v48M42 12v48"/></g>
-<path d="M36 14c14 0 20 12 14 24-4 8-10 16-14 20-4-4-10-12-14-20-6-12 0-24 14-24z" fill="url(#g)"/><circle cx="36" cy="34" r="4" fill="#0a0c1a"/></svg>
+<header>__LOGO__
 <div><h1>Mızrap</h1><p>Bir ses kaydı seç; bağlama ya da gitar için perde tabını çıkarayım.</p></div></header>
 
 <label id="birak" for="dosya" tabindex="0" role="button"><svg viewBox="0 0 150 54" aria-hidden="true"><g fill="none" stroke="#8b7bff" stroke-width="2" stroke-linecap="round"><path d="M4 12c35-10 107 10 142 0"/><path d="M4 27c35 8 107-8 142 0" stroke="#43b0ff"/><path d="M4 42c35-10 107 10 142 0"/></g></svg>
@@ -92,11 +90,11 @@ iframe{width:100%;height:520px;border:1px solid var(--cizgi);border-radius:12px;
 <label>Transpoze (yarım ton)<input id="tr" inputmode="numeric" placeholder="ör. -2"></label></div></fieldset>
 
 <button id="git" type="button">Notayı çıkar</button>
-<div id="durum" role="status" aria-live="polite"></div><div id="sonuc"></div>
+<div id="is"><svg class="tel" viewBox="0 0 90 34" aria-hidden="true"><path d="M2 8Q45 8 88 8"/><path d="M2 17Q45 17 88 17"/><path d="M2 26Q45 26 88 26"/></svg>
+<div id="durum" role="status" aria-live="polite"></div><span id="sayac"></span></div><div id="sonuc"></div>
 </main>
 <script>
 const $=i=>document.getElementById(i),R=n=>document.querySelector('input[name='+n+']:checked').value;let f=null,zk=null;
-const TEL='<svg class="tel" viewBox="0 0 90 34" aria-hidden="true"><path d="M2 8Q45 8 88 8"/><path d="M2 17Q45 17 88 17"/><path d="M2 26Q45 26 88 26"/></svg>';
 const IK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 20h14"/></svg>';
 function sec(x){if(!x)return;f=x;$('ad').textContent=x.name}
 const b=$('birak');
@@ -106,23 +104,36 @@ b.ondragover=e=>{e.preventDefault();b.classList.add('uste')};
 b.ondragleave=()=>b.classList.remove('uste');
 b.ondrop=e=>{e.preventDefault();b.classList.remove('uste');sec(e.dataTransfer.files[0])};
 document.querySelectorAll('input[name=ens]').forEach(r=>r.onchange=()=>{$('duzenK').style.display=R('ens')=='gitar'?'none':''});
+// Yalnız bizim (Türkçe) hatalarımız gösterilir; tarayıcının İngilizce iletileri gösterilmez.
+const H=m=>Object.assign(new Error(m),{tr:1});
 $('git').onclick=async()=>{
- const d=$('durum');d.className='';$('sonuc').innerHTML='';
+ const d=$('durum'),is=$('is'),sy=$('sayac');d.className='';is.className='';sy.textContent='';$('sonuc').innerHTML='';
  if(!f){d.className='hata';d.textContent='Önce bir ses dosyası seç.';return}
  const q=new URLSearchParams({ad:f.name,enstruman:R('ens'),duzen:R('ens')=='gitar'?'':R('duzen'),sade:R('mod'),bpm:$('bpm').value.trim(),transpoze:$('tr').value.trim()});
  $('git').disabled=true;const t0=Date.now();
- const tik=()=>{const s=Math.floor((Date.now()-t0)/1000);d.innerHTML=TEL+'<span>Çalışıyor, '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' geçti. Birkaç dakika sürebilir, sayfayı kapatma.</span>'};
- d.className='calis';tik();zk=setInterval(tik,1000);
- try{const r=await fetch('/nota?'+q,{method:'POST',body:f});const j=await r.json();
-  if(!r.ok)throw new Error(j.hata||'Bilinmeyen hata');
-  clearInterval(zk);d.className='';d.textContent='Hazır: '+j.ozet+' ('+Math.round((Date.now()-t0)/1000)+' sn)';
+ // sayaç live region dışında: ekran okuyucu "Çalışıyor"u bir kez duyurur, saniyeleri okumaz
+ const tik=()=>{const s=Math.floor((Date.now()-t0)/1000);sy.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' geçti'};
+ is.className='calis';d.textContent='Çalışıyor. Birkaç dakika sürebilir, sayfayı kapatma.';tik();zk=setInterval(tik,1000);
+ try{let r,j;
+  try{r=await fetch('/nota?'+q,{method:'POST',body:f})}catch(e){throw H('Sunucuya ulaşılamadı; Mızrap penceresi açık mı?')}
+  try{j=await r.json()}catch(e){throw H('Beklenmeyen yanıt alındı.')}
+  if(!r.ok)throw H(j.hata||'Beklenmeyen yanıt alındı.');
+  clearInterval(zk);is.className='';sy.textContent='';d.textContent='Hazır: '+j.ozet+' ('+Math.round((Date.now()-t0)/1000)+' sn)';
   const k=document.createElement('div');k.className='kart';k.innerHTML='<h2>Notaların hazır</h2>';
   j.dosyalar.forEach(x=>{const a=document.createElement('a');a.className='indir';a.href=x.url;a.download='';a.innerHTML=IK;a.append(x.ad+' indir');k.append(a)});
   const fr=document.createElement('iframe');fr.title='Perde tabı önizleme';fr.src=j.dosyalar.find(x=>x.ad.endsWith('.html')).url;k.append(fr);$('sonuc').append(k);
- }catch(e){clearInterval(zk);d.className='hata';d.textContent=e.message}
+ }catch(e){clearInterval(zk);is.className='';sy.textContent='';d.className='hata';d.textContent=e.tr?e.message:'Beklenmeyen yanıt alındı.'}
  $('git').disabled=false};
 </script></html>"""
 
+
+# Mızrap (tezene): uca doğru sivrilen ince yaprak, tellerin üstüne -35° yatık, ucu orta teli çekiyor.
+LOGO = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0"'
+        ' x2="1" y2="1"><stop offset="0" stop-color="#b9b0ff"/><stop offset="1" stop-color="#43b0ff"/></linearGradient></defs>'
+        '<g fill="none" stroke="#6f78d8" stroke-width="1.6" stroke-linecap="round"><path d="M6 20h60M6 52h60M6 36L38.5 34.2 66 36"/></g>'
+        '<g transform="translate(28 20) rotate(-35)"><path d="M0-22C4.6-21 5.6-13 4.6-4 3.6 4 1.8 11 0 18-1.8 11-3.6 4-4.6-4-5.6-13-4.6-21 0-22Z"'
+        ' fill="url(#g)"/><path d="M0-18V11" stroke="#ffffff" stroke-opacity=".45" stroke-width="1" stroke-linecap="round"/></g></svg>')
+SAYFA = SAYFA.replace("__LOGO__", LOGO).replace("__FAVICON__", quote(LOGO))
 
 AYGIT = re.compile(r"(con|prn|aux|nul|com[1-9]|lpt[1-9])", re.I)
 
@@ -182,10 +193,13 @@ class Isleyici(BaseHTTPRequestHandler):
             return self._json(404, {"hata": "Bulunamadı"})
         q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
         try:
-            transpoze = int(q["transpoze"]) if q.get("transpoze") else None
             bpm = float(q["bpm"]) if q.get("bpm") else None
         except ValueError:
-            return self._json(400, {"hata": "BPM bir sayı olmalı (ör. 120); transpoze tam sayı olmalı (ör. -2)."})
+            return self._json(400, {"hata": "BPM bir sayı olmalı (ör. 120)."})
+        try:
+            transpoze = int(q["transpoze"]) if q.get("transpoze") else None
+        except ValueError:
+            return self._json(400, {"hata": "Transpoze tam sayı olmalı (ör. -2)."})
         try:
             n = int(self.headers.get("Content-Length", 0))
             if not 0 < n <= LIMIT:

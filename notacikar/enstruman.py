@@ -68,17 +68,20 @@ def profil_al(enstruman: str, duzen: str | None = None) -> Profil:
 
 def sigdir(notalar: list[Nota], profil: Profil, transpoze: int | None = None, sade: bool = False) -> int:
     """Notaları yerinde kaydırır, uygulanan genel kaydırmayı döndürür.
-    transpoze verilmezse aralığa en çok notayı sokan oktav kaydırması seçilir (eşitlikte melodi ortası aralık
-    ortasına yakın olan); dışarıda kalan notalar içeri katlanır. sade=True: komşularından oktav kaçamağı yapan
-    aralık içi notalar da katlanır (oktav_duzelt, gidip gelen gerçek sıçramaları da katlayabilir)."""
+    transpoze verilmezse melodinin süreyle ağırlıklı ortancasını aralık ortasına en yakın getiren oktav kaydırması
+    seçilir (eşitlikte daha az kaydırma); dışarıda kalan notalar içeri katlanır. Ortanca, kısa kırıntı/oktav hatası
+    eklenip çıkınca az oynar: güvenli ve --sade aynı melodide aynı oktavı seçer. sade=True: komşularından oktav
+    kaçamağı yapan aralık içi notalar da katlanır (oktav_duzelt, gidip gelen gerçek sıçramaları da katlayabilir)."""
     lo, hi = profil.aralik
     if transpoze is None and notalar:
-        ms = sorted(n.midi for n in notalar)
-        orta, hedef = ms[len(ms) // 2], (lo + hi) / 2
-
-        def puan(k):
-            return sum(lo <= m + k <= hi for m in ms), -abs(orta + k - hedef)
-        transpoze = max(range(-48, 49, 12), key=puan)
+        ms = sorted((n.midi, max(n.sure, 1)) for n in notalar)
+        yari, top = sum(s for _, s in ms) / 2, 0
+        for orta, s in ms:
+            top += s
+            if top >= yari:
+                break
+        hedef = (lo + hi) / 2
+        transpoze = min(range(-48, 49, 12), key=lambda k: (abs(orta + k - hedef), abs(k)))
     transpoze = transpoze or 0
     # sade: hangi oktava katlanacağı komşulara göre dizi boyunca seçilir; ceza temizle'deki 6'dan düşük (dar sapta büyük
     # sıçrama çalınabilirliği bozar). Güvenli: devasa ceza = her nota yalnız aralığa en yakın oktava katlanır.

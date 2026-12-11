@@ -20,7 +20,10 @@ def test_arayuz():
     threading.Thread(target=s.serve_forever, daemon=True).start()
     taban = f"http://127.0.0.1:{s.server_address[1]}"
     try:
-        assert "Mızrap" in urllib.request.urlopen(taban + "/").read().decode()
+        sayfa = urllib.request.urlopen(taban + "/").read().decode()
+        assert "Mızrap" in sayfa and 'rel="icon" href="data:image/svg+xml,%3Csvg' in sayfa and "__" not in sayfa
+        # sayaç canlı bölgenin (aria-live) dışında: ekran okuyucu her saniye okumasın
+        assert '<div id="durum" role="status" aria-live="polite"></div><span id="sayac">' in sayfa
         with tempfile.TemporaryDirectory() as d:
             w = Path(d) / "t.wav"
             sf.write(w, sentezle(), SR)
@@ -61,6 +64,12 @@ def test_arayuz():
             assert False
         except urllib.error.HTTPError as e:
             assert "BPM bir sayı olmalı (ör. 120)" in json.load(e)["hata"]
+        try:
+            urllib.request.urlopen(urllib.request.Request(taban + "/nota?ad=x.wav&transpoze=1.5", b"x", method="POST"))
+            assert False
+        except urllib.error.HTTPError as e:
+            m = json.load(e)["hata"]
+            assert m.startswith("Transpoze tam sayı olmalı") and "BPM" not in m, m
         # okunamayan dosya: yol/teknik ayrıntı sızmaz
         try:
             urllib.request.urlopen(urllib.request.Request(taban + "/nota?ad=x.wav", b"bozuk", method="POST"))
