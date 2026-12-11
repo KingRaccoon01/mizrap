@@ -1,4 +1,4 @@
-# nota-cikar
+# Mızrap
 
 Ses dosyasından (mp3/mpeg/wav/...) seçtiğin enstrüman için tek sesli melodi notası çıkarır; MuseScore'da açılan nota,
 dinlenebilir MIDI ve yazdırılabilir perde tabı üretir.
@@ -13,15 +13,16 @@ dinlenebilir MIDI ve yazdırılabilir perde tabı üretir.
 
 ## Kullanım
 ```
-python -m notacikar parca.mp3 --enstruman baglama --duzen baglama     # düzenler: baglama | kara | misket
-python -m notacikar parca.mp3 --enstruman gitar                       # standart akort
-python -m notacikar parca.mp3 --enstruman baglama --duzen kara --bpm 90 --transpoze -2
-python -m notacikar parca.mp3 --enstruman baglama --duzen baglama --ayir
-python -m notacikar parca.mp3 --enstruman gitar --cikti C:\notalar\parca
-python -m notacikar parca.mp3 --enstruman baglama --duzen baglama --sade --cikti C:\notalar\parca_sade
+python -m mizrap parca.mp3 --enstruman baglama --duzen baglama     # düzenler: baglama | kara | misket
+python -m mizrap parca.mp3 --enstruman gitar                       # standart akort
+python -m mizrap parca.mp3 --enstruman baglama --duzen kara --bpm 90 --transpoze -2
+python -m mizrap parca.mp3 --enstruman baglama --duzen baglama --ayir
+python -m mizrap parca.mp3 --enstruman gitar --cikti C:\notalar\parca
+python -m mizrap parca.mp3 --enstruman baglama --duzen baglama --sade --cikti C:\notalar\parca_sade
 ```
 - `--bpm X`: tempo tahmini yanlışsa (hızlı parçada yarı tempo çıkabilir) elle ver.
-- `--transpoze N`: yarım ton kaydır; verilmezse enstrüman aralığına otomatik oktav kaydırılır.
+- `--transpoze N`: yarım ton kaydır; verilmezse otomatik oktav kaydırılır (melodinin süreyle ağırlıklı ortancası
+  enstrüman aralığının ortasına en yakın gelen oktav; güvenli ve `--sade` aynı parçada aynı oktavı seçer).
 - `--ayir`: Demucs ile davul/bas atılır, melodi `vocals + other` kökünden aranır. Aşağıdaki sınırlara bak.
 - `--cikti`: çıktı klasörü (varsayılan: ses dosyasının yanında `<ad>_nota/`).
 - `--sade`: agresif temizlik (aşağıda). Kod içinden: `cikar(yol, "baglama", sade=True)`.
@@ -35,7 +36,7 @@ python -m notacikar parca.mp3 --enstruman baglama --duzen baglama --sade --cikti
 
 ## Sınırlar
 - Otomatik çıkarım **taslaktır**: kulakla dinleyip düzelt. Sabit tempo ve 4/4 varsayılır.
-- Bağlama akortları ve oktavları varsayımdır (`notacikar/enstruman.py` başı); kendi sazına göre doğrula. Koma perdeleri yok.
+- Bağlama akortları ve oktavları varsayımdır (`mizrap/enstruman.py` başı); kendi sazına göre doğrula. Koma perdeleri yok.
 - `--ayir` bu sürümde ayırmasıza göre belirgin kazanç sağlamadı (temizlikten önceki ölçüm, Raiden teması: ayırmasız
   294 nota, %26 1/16, 63 büyük sıçrama; `other` kökü 356/%30/69; `vocals+other` 365/%30/72; yalnız `vocals` 133 nota
   ama tempo 150'ye kayıyor). `--ayir` vokalli/gürültülü karışımlarda deneme değeridir.
@@ -95,12 +96,12 @@ Her iki modda (`melodi`, `ritim`, `enstruman`):
   tek notalık oktav hataları ve kırıntılar kalabilir.
 
 Hat: ffmpeg ile yükleme → Basic Pitch (ONNX) → melodi ayıklama (harmonik süzme + Viterbi) → temizlik (süs, oktav,
-parçalanma) → tempo + 8'lik tercihli 16'lık ızgara → enstrüman aralığına sığdırma → (tel, perde) seçimi. Kod içinden: `notacikar.cikar(yol, "baglama", "kara")`; veri yapısı `notacikar/veri.py`.
+parçalanma) → tempo + 8'lik tercihli 16'lık ızgara → enstrüman aralığına sığdırma → (tel, perde) seçimi. Kod içinden: `mizrap.cikar(yol, "baglama", "kara")`; veri yapısı `mizrap/veri.py`.
 
-Test: `python tests/test_sentetik.py` ve `python tests/test_yazici.py`.
+Test: `python tests/test_sentetik.py`, `python tests/test_yazici.py` ve `python tests/test_arayuz.py`.
 
 ## Kolay kullanım
 
-`Nota Çıkar.bat` dosyasına çift tıkla: tarayıcıda yerel bir sayfa açılır (yalnız 127.0.0.1, internet gerekmez).
-Ses dosyasını sürükle-bırak, enstrüman/düzen/mod seç, "Nota çıkar"a bas; perde tabı sayfada görünür,
-`.musicxml`, `.mid` ve `.html` indirilebilir. Çıktılar `arayuz_cikti\<tarih-saat>\` altında kalır. Elle: `python -m notacikar.arayuz`.
+`Mızrap.bat` dosyasına çift tıkla: tarayıcıda yerel bir sayfa açılır (yalnız 127.0.0.1, internet gerekmez).
+Ses dosyasını sürükle-bırak, enstrüman/düzen/mod seç, "Notayı çıkar"a bas; perde tabı sayfada görünür,
+`.musicxml`, `.mid` ve `.html` indirilebilir. Çıktılar `arayuz_cikti\<tarih-saat>\` altında kalır. Elle: `python -m mizrap.arayuz`.

@@ -237,7 +237,7 @@ def html_tab(p: Parca, kaynak: str = "") -> str:
             satir.append("<tr><td class=e>çalınamıyor</td>" + "".join(
                 "<td class=n>x</td>" if k in hucre and hucre[k].tel is None else "<td></td>" for k in range(om)) + "</tr>")
         parca.append("".join(satir) + "</table></div>")
-    parca.append("<p class=alt>Otomatik çıkarıldı; kulakla kontrol edin.</p></body></html>")
+    parca.append("<p class=alt>Mızrap ile otomatik çıkarıldı; kulakla kontrol edin.</p></body></html>")
     return "\n".join(parca)
 
 

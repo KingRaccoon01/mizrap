@@ -1,4 +1,4 @@
-"""Kullanım: python -m notacikar DOSYA --enstruman baglama --duzen baglama [--ayir] [--transpoze N] [--bpm X] [--sade]"""
+"""Kullanım: python -m mizrap DOSYA --enstruman baglama --duzen baglama [--ayir] [--transpoze N] [--bpm X] [--sade]"""
 import argparse
 import sys
 from pathlib import Path
@@ -9,7 +9,7 @@ from .yazici import yaz_hepsi
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="notacikar", description="Ses dosyasından çalınabilir melodi notası çıkarır.")
+    ap = argparse.ArgumentParser(prog="mizrap", description="Mızrap: ses dosyasından çalınabilir melodi notası çıkarır.")
     ap.add_argument("dosya")
     ap.add_argument("--enstruman", default="baglama", choices=sorted({e for e, _ in PROFILLER}))
     ap.add_argument("--duzen", help="baglama: baglama|kara|misket; gitar: standart")

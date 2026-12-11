@@ -6,8 +6,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from notacikar.veri import Nota, Parca  # noqa: E402
-from notacikar.yazici import html_tab, midi_bytes, musicxml, yaz_hepsi  # noqa: E402
+from mizrap.veri import Nota, Parca  # noqa: E402
+from mizrap.yazici import html_tab, midi_bytes, musicxml, yaz_hepsi  # noqa: E402
 
 
 def _parca():

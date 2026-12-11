@@ -11,7 +11,7 @@ import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from notacikar import arayuz  # noqa: E402
+from mizrap import arayuz  # noqa: E402
 from test_sentetik import SR, sentezle  # noqa: E402
 
 
@@ -34,7 +34,7 @@ def test_arayuz():
         for x in j["dosyalar"]:
             assert len(urllib.request.urlopen(taban + x["url"]).read()) > 50
         assert "evil%20ses" in j["dosyalar"][0]["url"] and ".." not in j["dosyalar"][0]["url"]
-        for kotu in ("/indir/../notacikar/arayuz.py", "/indir/%2e%2e/notacikar/arayuz.py", "/indir/..%5C..%5CREADME.md"):
+        for kotu in ("/indir/../mizrap/arayuz.py", "/indir/%2e%2e/mizrap/arayuz.py", "/indir/..%5C..%5CREADME.md"):
             try:
                 urllib.request.urlopen(taban + kotu)
                 assert False, kotu

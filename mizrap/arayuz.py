@@ -1,4 +1,4 @@
-"""Yerel web arayüzü: python -m notacikar.arayuz  (yalnız 127.0.0.1; internet gerekmez)."""
+"""Yerel web arayüzü: python -m mizrap.arayuz  (yalnız 127.0.0.1; internet gerekmez)."""
 import json
 import re
 import sys

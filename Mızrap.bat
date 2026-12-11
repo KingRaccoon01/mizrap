@@ -6,5 +6,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-python -m notacikar.arayuz
+python -m mizrap.arayuz
 if errorlevel 1 pause

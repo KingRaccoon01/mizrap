@@ -9,11 +9,11 @@ import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from notacikar import cikar  # noqa: E402
-from notacikar.enstruman import baglama_perde, parmakla, profil_al, sigdir  # noqa: E402
-from notacikar.melodi import oktav_duzelt, oktav_kacamak, temizle  # noqa: E402
-from notacikar.ritim import nicemle  # noqa: E402
-from notacikar.veri import HamNota, Nota  # noqa: E402
+from mizrap import cikar  # noqa: E402
+from mizrap.enstruman import baglama_perde, parmakla, profil_al, sigdir  # noqa: E402
+from mizrap.melodi import oktav_duzelt, oktav_kacamak, temizle  # noqa: E402
+from mizrap.ritim import nicemle  # noqa: E402
+from mizrap.veri import HamNota, Nota  # noqa: E402
 
 SR = 22050
 BPM = 100
