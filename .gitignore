@@ -3,3 +3,4 @@ __pycache__/
 ornekler/*
 !ornekler/.gitkeep
 arayuz_cikti/
+.venv/
