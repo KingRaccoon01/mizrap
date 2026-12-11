@@ -1,9 +1,11 @@
 """Kullanım: python -m notacikar DOSYA --enstruman baglama --duzen baglama [--ayir] [--transpoze N] [--bpm X]"""
 import argparse
 import sys
+from pathlib import Path
 
 from .cikar import cikar, metin
 from .enstruman import PROFILLER
+from .yazici import yaz_hepsi
 
 
 def main(argv=None):
@@ -14,11 +16,16 @@ def main(argv=None):
     ap.add_argument("--ayir", action="store_true", help="Demucs ile davul/bas'ı ayıkla (model ilk kullanımda ~80 MB iner)")
     ap.add_argument("--transpoze", type=int, help="yarım ton; verilmezse otomatik oktav kaydırma")
     ap.add_argument("--bpm", type=float, help="tempo tahminini geçersiz kıl")
+    ap.add_argument("--cikti", help="MusicXML/MIDI/HTML klasörü (varsayılan: ses dosyasının yanında <ad>_nota/)")
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
     try:
-        print(metin(cikar(a.dosya, a.enstruman, a.duzen, a.ayir, a.transpoze, a.bpm)))
+        p = cikar(a.dosya, a.enstruman, a.duzen, a.ayir, a.transpoze, a.bpm)
+        print(metin(p))
+        d = Path(a.dosya)
+        for y in yaz_hepsi(p, a.dosya, a.cikti or d.with_name(d.stem + "_nota")):
+            print(f"Yazıldı: {y}")
     except (RuntimeError, ValueError) as e:
         sys.exit(f"Hata: {e}")
 
