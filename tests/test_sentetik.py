@@ -185,11 +185,21 @@ def _uctan_uca(melodi_, bpm, **kw):
 
 def test_uctan_uca_tekrar_ve_oktav():
     for mel, bpmler in (([(72, 4), (74, 4)] + [(76, 2)] * 8 + [(74, 4), (72, 4)], (100, 132)),  # 8'lik tekrar
-                        ([(72, 4), (74, 4)] + [(76, 1)] * 8 + [(74, 4), (72, 4)], (100,)),      # 16'lık tekrar
+                        ([(72, 4), (74, 4)] + [(76, 1)] * 8 + [(74, 4), (72, 4)], (100, 132, 150)),  # 16'lık tekrar
                         ([(64, 2), (76, 2)] * 6 + [(64, 4)], (100, 132))):                    # oktav gidip gelme
-        for bpm in bpmler:  # 132'de 16'lık tekrarları model ikişer birleştiriyor (tespit sınırı, temizlikten önce)
+        for bpm in bpmler:
             cik = _uctan_uca(mel, bpm)
             assert cik == mel, f"{bpm}\n{cik}\n{mel}"
+
+
+def test_hizli_16lik_skala():
+    # Basic Pitch'in sabit 128 ms asgari nota süresi 150 BPM'de 32 notanın 6'sını bırakıyordu; tempoya göre iner
+    import difflib
+    skala = [(m, 1) for m in [60, 62, 64, 65, 67, 69, 71, 72, 74, 72, 71, 69, 67, 65, 64, 62]] * 2
+    for bpm in (140, 150):
+        cik = [m for m, _ in _uctan_uca(skala, bpm)]
+        tutulan = sum(b.size for b in difflib.SequenceMatcher(None, [m for m, _ in skala], cik).get_matching_blocks())
+        assert tutulan >= 28 and len(cik) - tutulan <= 2, f"{bpm}: {tutulan}/32, {len(cik)} nota\n{cik}"
 
 
 def _orta_atakli_tekrar():

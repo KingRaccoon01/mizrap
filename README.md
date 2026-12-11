@@ -55,22 +55,25 @@ Ham tespitten "parçalanmış uzun nota" ile "yeniden vurulan tekrar" kesin ayr�
 
 Öneri: **ikisini de üret** (`--cikti` ile ayrı klasörlere), MIDI'leri kaydın yanında dinleyip pasaj pasaj kulakla seç.
 
-Raiden Shogun teması (orkestral, 161 sn, ayırmasız, bağlama düzeni, 130,5 BPM):
+Raiden Shogun teması (orkestral, 161 sn, ayırmasız, bağlama düzeni, 130,2 BPM; 8ed2361'de 130,5 BPM):
 
-| | be2cc65 (temizliksiz) | güvenli | `--sade` |
+| | be2cc65 (temizliksiz) | güvenli (8ed2361) | `--sade` (8ed2361) | güvenli | `--sade` |
 |---|---|---|---|
-| nota | 294 | 292 | 194 |
-| 1/16 süreli nota | %26 | %21 | %9 |
-| > 7 yarım ton sıçrama | 63 | 55 | 17 |
-| aynı perdenin ardışık tekrarı | 100 | 100 | 36 |
-| el konumu değişimi (4 yarım tonluk pencere) | 33 | 28 | 22 |
-| birden çok yerde çalınan perde | 8 / 22 | 2 / 22 | 7 / 22 |
+| nota | 294 | 292 | 194 | 369 | 225 |
+| 1/16 süreli nota | %26 | %21 | %9 | %35 | %15 |
+| > 7 yarım ton sıçrama | 63 | 55 | 17 | 59 | 24 |
+| aynı perdenin ardışık tekrarı | 100 | 100 | 36 | 146 | 46 |
+| el konumu değişimi (4 yarım tonluk pencere) | 33 | 28 | 22 | 43 | 40 |
+| birden çok yerde çalınan perde | 8 / 22 | 2 / 22 | 7 / 22 | 4 / 22 | 3 / 23 |
 
 Güvenli mod Raiden'de neredeyse hiç nota birleştirmez: buradaki tekrar/parçalanma adaylarının atağı hep orta
 düzeyde (ör. 16,8-21,6 sn'deki 9 Do4 parçası, atak 0,51-0,75); `--sade` bunları tek uzun Do4 yapar. Hangisinin
 doğru olduğu kulak işidir. İlk 20 nota (süre 16'lık):
-- güvenli: Sol3:1 Sol3:8 Sol3:33 Sol3:4 Re#3:4 Sol3:4 La3:3 Re#3:2 Do4:8 Sol4:1 La4:4 La4:1 Re3:3 La3:1 La4:13 La4:3 Sol4:7 La4:15 Re4:4 Sol4:1
-- sade: Sol3:45 Re#3:4 Sol3:4 La3:3 Do4:7 Sol4:1 La4:4 La4:1 Re4:4 La4:13 La4:3 Sol4:8 La4:14 Re4:4 Sol4:1 Re4:4 Re#4:2 Do4:42 Do#4:4 Re#3:3
+- güvenli: Sol3:1 Sol3:8 Sol3:33 Sol3:5 Re#3:4 Sol3:4 La4:1 Re#3:2 Do4:7 Do4:1 Sol4:2 La4:3 La4:1 La4:2 Re3:2 La3:2 La4:12 La4:3 Sol4:6 La4:15
+- sade: Sol3:46 Re#4:4 Sol4:4 La4:1 Do5:8 Sol4:2 La4:4 La4:2 Re5:2 La4:2 La4:12 La4:4 Sol4:7 La4:16 Re5:3 Sol4:2 Re4:4 Do4:42 Do#4:3 Re4:2
+
+Son iki sütun: tempoya göre asgari nota süresinden sonra (aşağıda). Eklenen ~77 notanın çoğu ataklı (model onset'i
+≥ 0,5) kısa notalar; gerçek 16'lık mı, parçalanma/eşlik mi olduğu nota kaydı olmadan ölçülemez, kulakla kontrol et.
 
 Her iki modda (`melodi`, `ritim`, `enstruman`):
 - Melodi ayıklama: notanın başlangıcı önceki notanın kuyruğuyla ≤ 4 kare (~46 ms) çakışsa da melodi sayılır
@@ -79,8 +82,17 @@ Her iki modda (`melodi`, `ritim`, `enstruman`):
   boşluk doldurulur.
 - Parmaklama: tüm dizi Viterbi (durum = tel, perde, el konumu); maliyet el kayması + perdeli nota (açık tel tercih)
   + tel değişimi + yüksek konum; ikinci geçişte her perdeyi en sık çalındığı yerden başka yerde çalmak ceza öder.
-- Hâlâ taslak: 132 BPM ve üstünde 16'lık aynı perde tekrarlarını tespit modeli ikişer birleştiriyor (temizlikten
-  önce); güvenli modda tek notalık oktav hataları ve kırıntılar kalabilir.
+- Asgari nota süresi tempoya bağlı: Basic Pitch'in sabit 128 ms'lik (11 kare) sınırı ~117 BPM üstünde 16'lıktan
+  uzundu; model hızlı notaların atağını doğru veriyordu (150 BPM'de 200 notanın 200'ünde onset ≥ 0,5) ama nota
+  çözme ve melodi süzgeci onları atıyordu. Şimdi önce ince çözümle (6 kare) tempo bulunur, sonra asgari süre
+  0,7 × 16'lık (en çok 11 kare) ve melodi süzgeci 0,6 × 16'lık (en çok 90 ms) olur. Sentetik ölçüm (6 rastgele
+  pasaj/BPM, 168 nota; `--bpm` verili): 110/120/132/140/150 BPM'de 158/144/125/112/98 → 161/161/161/161/158 tutulan,
+  sahte nota 4-11 → 5-6; 150 BPM 16'lık skala 6/32 → 30/32; 132 ve 150 BPM'de 16'lık aynı perde tekrarı tam.
+- Hâlâ taslak: her tempoda ~%4-6 nota (168'de 6-10) kaybı kalıyor (melodi seçimi/aynı adıma düşen notalar);
+  150 BPM'de farklı perdeli 16'lıkların ~%6'sı, 170 BPM'de ~%10'u düşüyor ve 170'te oktav gidip gelmesi bozuluyor.
+  Tempo tahmini 150 BPM'lik 16'lık skalada 120 bulabiliyor: hızlı parçada `--bpm` ver (yanlış tempoda asgari süre
+  de yanlış kalır). Gerçek kayıtta daha çok kısa nota/parçalanma gelir (Raiden güvenli 292 → 369); güvenli modda
+  tek notalık oktav hataları ve kırıntılar kalabilir.
 
 Hat: ffmpeg ile yükleme → Basic Pitch (ONNX) → melodi ayıklama (harmonik süzme + Viterbi) → temizlik (süs, oktav,
 parçalanma) → tempo + 8'lik tercihli 16'lık ızgara → enstrüman aralığına sığdırma → (tel, perde) seçimi. Kod içinden: `notacikar.cikar(yol, "baglama", "kara")`; veri yapısı `notacikar/veri.py`.

@@ -10,13 +10,22 @@ from .veri import Parca
 def ses_to_parca(audio: np.ndarray, enstruman_adi: str = "baglama", duzen: str | None = None,
                  transpoze: int | None = None, bpm: float | None = None, adim_per_vurus: int = 4,
                  sade: bool = False) -> Parca:
-    tum = tespit.notalari_bul(audio)
-    mel = melodi.melodi_ayikla(tum)
-    if not mel:
+    kare, onset, zaman = tespit.posteriorgram(audio)
+    tum = tespit.notalara_cevir(kare, onset, zaman, min_kare=6)  # tempo için ince çözüm: hızlı notalar da sayılsın
+    if not tum:
         return Parca([], bpm or 120.0, adim_per_vurus)
     # Tempo tüm notalardan (eşlik ritmi de bilgi taşır), faz melodiden
     bpm = bpm or ritim.tempo_tahmin([n.bas_sn for n in tum], [n.siddet for n in tum])
-    mel = melodi.temizle(mel, 60 / bpm / adim_per_vurus, sade)
+    # Asgari nota süresi 16'lığa göre: Basic Pitch varsayılanı (11 kare = 128 ms) ~117 BPM üstünde 16'lıktan uzun,
+    # model atağı doğru verse de hızlı pasajlar çözmede düşüyordu. ≤ 82 BPM'de varsayılan (11 kare) kalır.
+    adim = 60 / bpm / adim_per_vurus
+    min_kare = min(11, int(0.7 * adim * tespit.FPS))
+    if min_kare != 6:
+        tum = tespit.notalara_cevir(kare, onset, zaman, min_kare=min_kare)
+    mel = melodi.melodi_ayikla(tum, min_sure=min(0.09, 0.6 * adim))
+    if not mel:
+        return Parca([], bpm, adim_per_vurus)
+    mel = melodi.temizle(mel, adim, sade)
     t0 = ritim.faz_tahmin([n.bas_sn for n in mel], [n.siddet for n in mel], bpm, adim_per_vurus)
     notalar = ritim.nicemle(mel, bpm, t0, adim_per_vurus, sade=sade)
     p = enstruman.profil_al(enstruman_adi, duzen)
