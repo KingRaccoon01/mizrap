@@ -4,6 +4,7 @@
 ONNX dosyası (modeller/nmp.onnx, ~225 KB, basic-pitch reposundaki saved_models/icassp_2022/nmp.onnx) kullanılır.
 Pencereleme ve `output_to_notes_polyphonic` mantığı basic_pitch/inference.py ve note_creation.py'den
 numpy'a aktarıldı; varsayılan eşikler de oradaki varsayılanlardır.
+Değiştirilmiş uyarlama, bkz. THIRD_PARTY_NOTICES.md.
 """
 from __future__ import annotations
 

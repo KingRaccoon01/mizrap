@@ -105,3 +105,7 @@ Test: `python tests/test_sentetik.py`, `python tests/test_yazici.py` ve `python 
 `Mızrap.bat` dosyasına çift tıkla: tarayıcıda yerel bir sayfa açılır (yalnız 127.0.0.1, internet gerekmez).
 Ses dosyasını sürükle-bırak, enstrüman/düzen/mod seç, "Notayı çıkar"a bas; perde tabı sayfada görünür,
 `.musicxml`, `.mid` ve `.html` indirilebilir. Çıktılar `arayuz_cikti\<tarih-saat>\` altında kalır. Elle: `python -m mizrap.arayuz`.
+
+## Lisans
+
+Mızrap MIT lisansı altındadır ([LICENSE](LICENSE)). Nota tespiti için kullanılan Spotify Basic Pitch modeli ve kod uyarlaması Apache-2.0 lisanslıdır; ayrıntı için [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
