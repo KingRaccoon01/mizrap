@@ -1,0 +1,27 @@
+"""Kullanım: python -m notacikar DOSYA --enstruman baglama --duzen baglama [--ayir] [--transpoze N] [--bpm X]"""
+import argparse
+import sys
+
+from .cikar import cikar, metin
+from .enstruman import PROFILLER
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="notacikar", description="Ses dosyasından çalınabilir melodi notası çıkarır.")
+    ap.add_argument("dosya")
+    ap.add_argument("--enstruman", default="baglama", choices=sorted({e for e, _ in PROFILLER}))
+    ap.add_argument("--duzen", help="baglama: baglama|kara|misket; gitar: standart")
+    ap.add_argument("--ayir", action="store_true", help="Demucs ile davul/bas'ı ayıkla (model ilk kullanımda ~80 MB iner)")
+    ap.add_argument("--transpoze", type=int, help="yarım ton; verilmezse otomatik oktav kaydırma")
+    ap.add_argument("--bpm", type=float, help="tempo tahminini geçersiz kıl")
+    a = ap.parse_args(argv)
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+    try:
+        print(metin(cikar(a.dosya, a.enstruman, a.duzen, a.ayir, a.transpoze, a.bpm)))
+    except (RuntimeError, ValueError) as e:
+        sys.exit(f"Hata: {e}")
+
+
+if __name__ == "__main__":
+    main()
