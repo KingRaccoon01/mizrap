@@ -63,15 +63,20 @@ ping -n 4 127.0.0.1 >nul
 cd /d "%TEMP%"
 set "ROOT=%MIZRAP_SIL%"
 rem Ayni guvenlik kontrolleri: bos/kok yol ya da Mizrap klasoru degilse silme.
-if "%ROOT%"=="" goto :sil_hata
-if "%ROOT:~-1%"==":" goto :sil_hata
-if not exist "%ROOT%\mizrap\__init__.py" goto :sil_hata
-if not exist "%ROOT%\Baslat.bat" goto :sil_hata
+if "%ROOT%"=="" goto :sil_guvenlik
+if "%ROOT:~-1%"==":" goto :sil_guvenlik
+if not exist "%ROOT%\mizrap\__init__.py" goto :sil_guvenlik
+if not exist "%ROOT%\Baslat.bat" goto :sil_guvenlik
 echo Siliniyor: "%ROOT%"
 rmdir /s /q "%ROOT%"
 if exist "%ROOT%\" goto :sil_hata
 echo Proje klasoru silindi.
 ping -n 3 127.0.0.1 >nul
+(goto) 2>nul & del "%~f0"
+
+:sil_guvenlik
+echo Guvenlik kontrolu basarisiz: "%ROOT%" bir Mizrap klasoru gibi gorunmuyor. Hicbir sey silinmedi.
+pause
 (goto) 2>nul & del "%~f0"
 
 :sil_hata
