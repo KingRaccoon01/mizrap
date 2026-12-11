@@ -86,3 +86,9 @@ Hat: ffmpeg ile yükleme → Basic Pitch (ONNX) → melodi ayıklama (harmonik s
 parçalanma) → tempo + 8'lik tercihli 16'lık ızgara → enstrüman aralığına sığdırma → (tel, perde) seçimi. Kod içinden: `notacikar.cikar(yol, "baglama", "kara")`; veri yapısı `notacikar/veri.py`.
 
 Test: `python tests/test_sentetik.py` ve `python tests/test_yazici.py`.
+
+## Kolay kullanım
+
+`Nota Çıkar.bat` dosyasına çift tıkla: tarayıcıda yerel bir sayfa açılır (yalnız 127.0.0.1, internet gerekmez).
+Ses dosyasını sürükle-bırak, enstrüman/düzen/mod seç, "Nota çıkar"a bas; perde tabı sayfada görünür,
+`.musicxml`, `.mid` ve `.html` indirilebilir. Çıktılar `arayuz_cikti\<tarih-saat>\` altında kalır. Elle: `python -m notacikar.arayuz`.
