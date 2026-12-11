@@ -1,5 +1,5 @@
 @echo off
-chcp 65001 >nul
+chcp 65001 <nul >nul
 cd /d "%~dp0"
 echo ==== Mizrap kurulumu ====
 echo.
@@ -20,7 +20,7 @@ if errorlevel 1 (
   goto :hata
 )
 set "C=H"
-set /p C="Python 3.12 simdi kurulsun mu? (yaklasik 27 MB indirme) [E/H]: "
+set /p C="Python 3.12 simdi kurulsun mu? (yaklasik 26 MB indirme) [E/H]: "
 if /i not "%C%"=="E" (
   echo Python olmadan kurulum yapilamaz.
   goto :hata

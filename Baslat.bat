@@ -1,5 +1,5 @@
 @echo off
-chcp 65001 >nul
+chcp 65001 <nul >nul
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
   echo Once Kurulum.bat dosyasini calistirin.
