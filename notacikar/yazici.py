@@ -197,13 +197,15 @@ def midi_bytes(p: Parca) -> bytes:
     return b"MThd" + struct.pack(">IHHH", 6, 0, 1, _TPQ) + b"MTrk" + struct.pack(">I", len(iz)) + iz
 
 
-_CSS = """@page{size:A4;margin:12mm}body{font:10pt/1.3 Arial,sans-serif;margin:0 auto;max-width:190mm;color:#111}
-h1{font-size:15pt;margin:0 0 2mm}.bilgi{margin:0 0 4mm;font-size:9pt}.bilgi b{font-weight:600}
-.olcu{margin:0 0 3mm;break-inside:avoid;page-break-inside:avoid}.no{font-size:8pt;color:#555;margin:0}
+_CSS = """@page{size:A4;margin:12mm}body{font:10pt/1.3 "Segoe UI",Arial,sans-serif;margin:0 auto;max-width:190mm;padding:4mm;color:#e9ecff;background:#0a0c1a}
+h1{font-size:15pt;margin:0 0 2mm}.bilgi{margin:0 0 4mm;font-size:9pt;color:#a4abd6}.bilgi b{font-weight:600;color:#e9ecff}
+.olcu{margin:0 0 3mm;break-inside:avoid;page-break-inside:avoid}.no{font-size:8pt;color:#a4abd6;margin:0}
 table{width:100%;border-collapse:collapse;table-layout:fixed}td{text-align:center;font-size:8pt;padding:0;height:5mm;
-border-bottom:1px solid #999;overflow:hidden;white-space:nowrap}td.e{width:22mm;text-align:left;font-size:7.5pt;color:#444}
-tr.ad td{border:0;font-weight:600;color:#06c;height:4.5mm}td.n{font-weight:600}td.sol{border-left:1px solid #ccc}
-.alt{margin-top:6mm;font-size:8pt;color:#555}@media print{body{max-width:none}}"""
+border-bottom:1px solid #4a52a0;overflow:hidden;white-space:nowrap}td.e{width:22mm;text-align:left;font-size:7.5pt;color:#a4abd6}
+tr.ad td{border:0;font-weight:600;color:#7cc8ff;height:4.5mm}td.n{font-weight:600;color:#fff}td.sol{border-left:1px solid #2b3170}
+.alt{margin-top:6mm;font-size:8pt;color:#a4abd6}
+@media print{body{max-width:none;padding:0;background:#fff;color:#000}h1,.bilgi b,td.n{color:#000}.bilgi,.no,.alt,td.e{color:#444}
+td{border-bottom-color:#999}tr.ad td{color:#06c}td.sol{border-left-color:#ccc}}"""
 
 
 def html_tab(p: Parca, kaynak: str = "") -> str:

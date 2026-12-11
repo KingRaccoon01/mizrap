@@ -20,7 +20,7 @@ def test_arayuz():
     threading.Thread(target=s.serve_forever, daemon=True).start()
     taban = f"http://127.0.0.1:{s.server_address[1]}"
     try:
-        assert "Nota çıkar" in urllib.request.urlopen(taban + "/").read().decode()
+        assert "Mızrap" in urllib.request.urlopen(taban + "/").read().decode()
         with tempfile.TemporaryDirectory() as d:
             w = Path(d) / "t.wav"
             sf.write(w, sentezle(), SR)
@@ -42,10 +42,44 @@ def test_arayuz():
             assert False
         except urllib.error.HTTPError as e:
             assert e.code >= 400 and "hata" in json.load(e)
+        # Host / Origin
+        port = s.server_address[1]
+        for ek in ({"Host": "evil.com"}, {"Host": f"127.0.0.1:{port}", "Origin": "http://evil.com"}):
+            try:
+                urllib.request.urlopen(urllib.request.Request(taban + "/nota?ad=x.wav", b"x", headers=ek, method="POST"))
+                assert False, ek
+            except urllib.error.HTTPError as e:
+                assert e.code == 403, (ek, e.code)
+        try:
+            urllib.request.urlopen(urllib.request.Request(taban + "/", headers={"Host": "evil.com"}))
+            assert False
+        except urllib.error.HTTPError as e:
+            assert e.code == 403
+        # geçersiz BPM
+        try:
+            urllib.request.urlopen(urllib.request.Request(taban + "/nota?ad=x.wav&bpm=abc", b"x", method="POST"))
+            assert False
+        except urllib.error.HTTPError as e:
+            assert "BPM bir sayı olmalı (ör. 120)" in json.load(e)["hata"]
+        # okunamayan dosya: yol/teknik ayrıntı sızmaz
+        try:
+            urllib.request.urlopen(urllib.request.Request(taban + "/nota?ad=x.wav", b"bozuk", method="POST"))
+            assert False
+        except urllib.error.HTTPError as e:
+            m = json.load(e)["hata"]
+            assert "okunamadı" in m and "arayuz_cikti" not in m and "\\" not in m, m
     finally:
         s.shutdown()
 
 
+def test_aygit_adi():
+    t = arayuz.temiz_ad
+    for k in ("CON", "nul.wav", "COM1.mp3", "lpt9", "aux.tar.gz"):
+        assert t(k).lower() not in ("con", "nul", "com1.mp3", "lpt9", "aux.tar.gz") and t(k).startswith("ses_"), k
+    assert t("console.wav") == "console.wav" and t("../a b.wav") == "a b.wav"
+
+
 if __name__ == "__main__":
     test_arayuz()
+    test_aygit_adi()
     print("test_arayuz OK")
