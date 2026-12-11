@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from .melodi import GUVENLI_ATAK
 from .veri import HamNota, Nota
 
 _HZ = 100  # zarf örnekleme hızı
@@ -53,9 +54,11 @@ def _yerlestir(x: float, tek_cezasi: float) -> int:
 
 
 def nicemle(melodi: list[HamNota], bpm: float, baslangic_sn: float, adim_per_vurus: int = 4,
-            tek_cezasi: float = 0.3, legato: int = 2) -> list[Nota]:
+            tek_cezasi: float = 0.3, legato: int = 2, sade: bool = False) -> list[Nota]:
     """Başlangıç ve bitişleri ızgaraya oturtur. Sonraki notadan önceki legato adımdan kısa boşluklar (tespitin
-    erken kestiği kuyruklar) doldurulur: çalınabilir taslakta 16'lık suslar gürültüdür."""
+    erken kestiği kuyruklar) doldurulur: çalınabilir taslakta 16'lık suslar gürültüdür.
+    Süs: 16'lık süreli, iki komşusundan zayıf ya da öncekinin tekrarı olan nota öncekine katılır; güvenli modda
+    (sade=False) yalnız atağı açıkça zayıfsa (< GUVENLI_ATAK), yoksa gerçek 16'lık/tekrar sayılıp kalır."""
     adim = 60 / bpm / adim_per_vurus
     notalar: list[Nota] = []
     for h in sorted(melodi, key=lambda h: h.bas_sn):
@@ -65,16 +68,15 @@ def nicemle(melodi: list[HamNota], bpm: float, baslangic_sn: float, adim_per_vur
             if h.siddet <= notalar[-1].siddet:
                 continue
             notalar.pop()
-        notalar.append(Nota(b, e - b, h.midi, h.siddet, h.bas_sn, h.bit_sn - h.bas_sn))
+        notalar.append(Nota(b, e - b, h.midi, h.siddet, h.bas_sn, h.bit_sn - h.bas_sn, atak=h.atak))
     for a, s in zip(notalar, notalar[1:]):  # tek ses: üst üste binmeyi kes, kısa boşluğu doldur
         son = a.bas + a.sure
         a.sure = max(1, s.bas - a.bas if son > s.bas or s.bas - son < legato else a.sure)
-    # Süs: 16'lık süreli, iki komşusundan zayıf ya da öncekinin tekrarı olan nota öncekine katılır
     cikti = notalar[:1]
     for i in range(1, len(notalar)):
         a, n = cikti[-1], notalar[i]
         s = notalar[i + 1] if i + 1 < len(notalar) else None
-        if (n.sure == 1 and a.bas + a.sure == n.bas
+        if (n.sure == 1 and a.bas + a.sure == n.bas and (sade or n.atak < GUVENLI_ATAK)
                 and (n.midi == a.midi or (s is not None and n.siddet < min(a.siddet, s.siddet)))):
             a.sure += n.sure
             a.sure_sn = n.bas_sn + n.sure_sn - a.bas_sn

@@ -41,6 +41,7 @@ class Nota:
     sure_sn: float      # orijinal seste süre (sn)
     tel: int | None = None    # Profil.teller içindeki indeks; None = atanmadı/çalınamıyor
     perde: int | None = None  # o teldeki perde numarası (0 = açık tel); bağlamada koma perdeleri dahil sayılır
+    atak: float = 1.0         # HamNota.atak (başlangıçtaki onset olasılığı)
 
     @property
     def ad(self) -> str:

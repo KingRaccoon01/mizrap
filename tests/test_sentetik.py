@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from notacikar import cikar  # noqa: E402
 from notacikar.enstruman import baglama_perde, parmakla, profil_al, sigdir  # noqa: E402
-from notacikar.melodi import oktav_duzelt, temizle  # noqa: E402
+from notacikar.melodi import oktav_duzelt, oktav_kacamak, temizle  # noqa: E402
 from notacikar.ritim import nicemle  # noqa: E402
 from notacikar.veri import HamNota, Nota  # noqa: E402
 
@@ -32,28 +32,29 @@ def ton(midi, sure, guc):
     return guc * y * zarf
 
 
-def sentezle(bas_sn=0.5):
+def sentezle(bas_sn=0.5, melodi=None, akor=None):
+    melodi, akor = melodi or MELODI, AKOR if akor is None else akor
     adim = 60 / BPM / 4
-    n = int((bas_sn + sum(s for _, s in MELODI) * adim + 1) * SR)
+    n = int((bas_sn + max(sum(s for _, s in melodi), 16 * len(akor)) * adim + 1) * SR)
     y = np.zeros(n)
     t = bas_sn
-    for m, s in MELODI:
+    for m, s in melodi:
         i = int(t * SR)
         p = ton(m, s * adim * 0.95, 0.5)
         y[i:i + len(p)] += p
         t += s * adim
-    for j, akor in enumerate(AKOR):
+    for j, ak in enumerate(akor):
         i = int((bas_sn + j * 16 * adim) * SR)
-        for m in akor:
+        for m in ak:
             p = ton(m, 16 * adim * 0.95, 0.22)
             y[i:i + len(p)] += p[:max(0, n - i)]
     return (y / np.abs(y).max() * 0.8).astype(np.float32)
 
 
-def _parca(**kw):
+def _parca(ses=None, **kw):
     with tempfile.TemporaryDirectory() as d:
         yol = Path(d) / "sentetik.wav"
-        sf.write(yol, sentezle(), SR)
+        sf.write(yol, sentezle() if ses is None else ses, SR)
         return cikar(str(yol), **kw)
 
 
@@ -118,7 +119,7 @@ def _ham(bas, sure, midi, atak=0.95, siddet=0.6):
     return HamNota(bas, bas + sure, midi, siddet, atak)
 
 
-def test_temizle_oktav_parcalanma_sus():
+def test_temizle_sade_oktav_parcalanma_sus():
     a = 0.1  # 16'lık (sn)
     ns = [_ham(0.0, 0.4, 60), _ham(0.4, 0.4, 62), _ham(0.8, 0.4, 64),
           _ham(1.2, 0.4, 77),                                         # oktav hatası: Fa4 (65) olmalı
@@ -126,26 +127,97 @@ def test_temizle_oktav_parcalanma_sus():
           _ham(2.0, 0.3, 69), _ham(2.3, 0.3, 69, atak=0.5), _ham(2.6, 0.3, 69, atak=0.55),  # parçalanmış uzun La
           _ham(2.9, 0.1, 50, atak=0.2),                               # kısa ataksız kırıntı
           _ham(3.0, 0.4, 69), _ham(3.4, 0.4, 69, atak=0.9)]           # gerçek tekrarlar (güçlü atak)
-    t = temizle(ns, a)
+    t = temizle(ns, a, sade=True)
     assert [n.midi for n in t] == [60, 62, 64, 65, 67, 69, 69, 69], [n.midi for n in t]
     assert abs(t[5].bit_sn - 2.9) < 1e-9  # üç parça tek nota
     # gerçek oktav sıçramalı kesit (4+ nota) korunur
     yuksek = [_ham(i * 0.4, 0.4, m) for i, m in enumerate([60, 62, 64, 72, 74, 76, 77, 76])]
-    assert [n.midi for n in temizle(yuksek, a)] == [60, 62, 64, 72, 74, 76, 77, 76]
+    assert [n.midi for n in temizle(yuksek, a, sade=True)] == [60, 62, 64, 72, 74, 76, 77, 76]
     # hakem örneği La4→Re3→La3: Re3 oktav kaçamağı; aralık verilince aralık dışına çıkılmaz
     assert oktav_duzelt([69, 69, 50, 57]) == [69, 69, 62, 57]
     assert oktav_duzelt([45, 81, 69], lo=50, hi=76) == [57, 69, 69]
 
 
+def test_temizle_guvenli():
+    a = 0.1
+    ns = [_ham(0.0, 0.4, 60), _ham(0.4, 0.4, 62), _ham(0.8, 0.4, 64),
+          _ham(1.2, 0.4, 77),                                         # tek, yalıtılmış oktav kaçamağı → 65
+          _ham(1.6, 0.4, 67),
+          _ham(2.0, 0.3, 69), _ham(2.3, 0.3, 69, atak=0.1),           # bitişik, açıkça ataksız devam → birleşir
+          _ham(2.6, 0.3, 69, atak=0.6),                               # orta atak: tekrar olabilir → ayrı kalır
+          _ham(2.9, 0.05, 50, atak=0.1)]                              # 16'lıktan kısa ataksız kırıntı → atılır
+    t = temizle(ns, a)
+    assert [(n.midi, round(n.bit_sn, 2)) for n in t] == [(60, 0.4), (62, 0.8), (64, 1.2), (65, 1.6), (67, 2.0),
+                                                         (69, 2.6), (69, 2.9)], [(n.midi, n.bit_sn) for n in t]
+    # oktav gidip gelmesi ve tek gerçek sıçrama korunur
+    git = [64, 76, 64, 76, 64, 76, 64]
+    assert [n.midi for n in temizle([_ham(i * 0.2, 0.2, m) for i, m in enumerate(git)], a)] == git
+    assert oktav_kacamak([60, 62, 64, 72, 74]) == [60, 62, 64, 72, 74]
+
+
 def test_nicemle_sekizlik_ve_legato():
     # 120 BPM, 16'lık = 0.125 sn. Kayık başlangıç (2.45 adım) 8'liğe (2) çekilir; tam 16'lık (5.0) kalır;
-    # kısa boşluk doldurulur; 16'lık zayıf süs öncekine katılır
+    # kısa boşluk doldurulur; 16'lık zayıf ve ataksız süs öncekine katılır
     a = 0.125
     h = [_ham(0.0, 1.5 * a, 60), _ham(2.45 * a, 2.4 * a, 62), _ham(5.0 * a, 3 * a, 64),
-         _ham(8.0 * a, 1.0 * a, 65, siddet=0.2), _ham(9.0 * a, 4 * a, 67)]
+         _ham(8.0 * a, 1.0 * a, 65, siddet=0.2, atak=0.2), _ham(9.0 * a, 4 * a, 67)]
     ns = nicemle(h, 120, 0.0)
     assert [(n.bas, n.sure, n.midi) for n in ns] == [(0, 2, 60), (2, 3, 62), (5, 4, 64), (9, 4, 67)], \
         [(n.bas, n.sure, n.midi) for n in ns]
+    # güvenli mod: ataklı 16'lık tekrarlar ve ataklı zayıf 16'lık kalır; sade modda katılır
+    h = [_ham(0.0, 2 * a, 64)] + [_ham((2 + i) * a, a, 67) for i in range(4)] + \
+        [_ham(6 * a, a, 65, siddet=0.2), _ham(7 * a, 2 * a, 64)]
+    assert [(n.midi, n.sure) for n in nicemle(h, 120, 0.0)] == [(64, 2)] + [(67, 1)] * 4 + [(65, 1), (64, 2)]
+    assert [(n.midi, n.sure) for n in nicemle(h, 120, 0.0, sade=True)] == [(64, 2), (67, 5), (64, 2)]
+
+
+def _uctan_uca(melodi_, bpm, **kw):
+    """Hakem senaryoları: melodiyi (eşliksiz akorla) sentezle, varsayılan modda aynen geri çıkmalı."""
+    global BPM
+    eski, BPM = BPM, bpm
+    try:
+        ses = sentezle(melodi=melodi_, akor=[[48, 55]] * (sum(s for _, s in melodi_) // 16))
+        p = _parca(ses, enstruman_adi="gitar", transpoze=0, bpm=bpm, **kw)
+    finally:
+        BPM = eski
+    return [(n.midi, n.sure) for n in p.notalar]
+
+
+def test_uctan_uca_tekrar_ve_oktav():
+    for mel, bpmler in (([(72, 4), (74, 4)] + [(76, 2)] * 8 + [(74, 4), (72, 4)], (100, 132)),  # 8'lik tekrar
+                        ([(72, 4), (74, 4)] + [(76, 1)] * 8 + [(74, 4), (72, 4)], (100,)),      # 16'lık tekrar
+                        ([(64, 2), (76, 2)] * 6 + [(64, 4)], (100, 132))):                    # oktav gidip gelme
+        for bpm in bpmler:  # 132'de 16'lık tekrarları model ikişer birleştiriyor (tespit sınırı, temizlikten önce)
+            cik = _uctan_uca(mel, bpm)
+            assert cik == mel, f"{bpm}\n{cik}\n{mel}"
+
+
+def _orta_atakli_tekrar():
+    """La4-Do5 sonra 4 kez yeniden vurulan Mi5 (sesi kesilmeden %80 çukurla: model atağı ~0.55-0.6 verir), sonra Re5.
+    Gerçek seste orta ataklı tekrar ile parçalanmış uzun nota ham veriden ayırt edilemez."""
+    adim = 60 / BPM / 4
+    sure = 8 * adim
+    t = np.arange(int(sure * SR)) / SR
+    f = 440 * 2 ** ((76 - 69) / 12)
+    zarf = np.ones_like(t)
+    for i in (1, 2, 3):
+        zarf -= 0.8 * np.exp(-0.5 * ((t - i * 2 * adim) / 0.01) ** 2)
+    zarf *= np.minimum(1, t / 0.01) * np.minimum(1, (sure - t) / 0.02)
+    mi = 0.5 * zarf * sum(np.sin(2 * np.pi * f * k * t) / k for k in range(1, 6))
+    y = np.zeros(int((0.5 + 18 * adim + 1) * SR))
+    for m, s, bas in ((69, 4, 0), (72, 4, 4), (None, 8, 8), (74, 4, 16)):
+        p = mi if m is None else ton(m, s * adim * 0.95, 0.5)
+        i = int((0.5 + bas * adim) * SR)
+        y[i:i + len(p)] += p
+    return (y / np.abs(y).max() * 0.8).astype(np.float32)
+
+
+def test_orta_atakli_tekrar_guvenli_ve_sade():
+    ses = _orta_atakli_tekrar()
+    kw = dict(enstruman_adi="gitar", transpoze=0, bpm=BPM)
+    assert [(n.midi, n.sure) for n in _parca(ses, **kw).notalar] == [(69, 4), (72, 4)] + [(76, 2)] * 4 + [(74, 4)]
+    # --sade: aynı ses parçalanmış uzun nota sayılıp tek Mi5'e birleştirilir
+    assert [(n.midi, n.sure) for n in _parca(ses, sade=True, **kw).notalar] == [(69, 4), (72, 4), (76, 8), (74, 4)]
 
 
 if __name__ == "__main__":

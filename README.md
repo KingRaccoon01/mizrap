@@ -18,11 +18,13 @@ python -m notacikar parca.mp3 --enstruman gitar                       # standart
 python -m notacikar parca.mp3 --enstruman baglama --duzen kara --bpm 90 --transpoze -2
 python -m notacikar parca.mp3 --enstruman baglama --duzen baglama --ayir
 python -m notacikar parca.mp3 --enstruman gitar --cikti C:\notalar\parca
+python -m notacikar parca.mp3 --enstruman baglama --duzen baglama --sade --cikti C:\notalar\parca_sade
 ```
 - `--bpm X`: tempo tahmini yanlışsa (hızlı parçada yarı tempo çıkabilir) elle ver.
 - `--transpoze N`: yarım ton kaydır; verilmezse enstrüman aralığına otomatik oktav kaydırılır.
 - `--ayir`: Demucs ile davul/bas atılır, melodi `vocals + other` kökünden aranır. Aşağıdaki sınırlara bak.
 - `--cikti`: çıktı klasörü (varsayılan: ses dosyasının yanında `<ad>_nota/`).
+- `--sade`: agresif temizlik (aşağıda). Kod içinden: `cikar(yol, "baglama", sade=True)`.
 
 ## Çıktılar
 - `.musicxml`: MuseScore'da aç, düzenle, PDF olarak bas.
@@ -38,33 +40,47 @@ python -m notacikar parca.mp3 --enstruman gitar --cikti C:\notalar\parca
   294 nota, %26 1/16, 63 büyük sıçrama; `other` kökü 356/%30/69; `vocals+other` 365/%30/72; yalnız `vocals` 133 nota
   ama tempo 150'ye kayıyor). `--ayir` vokalli/gürültülü karışımlarda deneme değeridir.
 
-## Temizlik: önce / sonra
+## Temizlik: güvenli (varsayılan) ve `--sade`
+Ham tespitten "parçalanmış uzun nota" ile "yeniden vurulan tekrar" kesin ayrılamaz: gerçek seste tekrarın atağı
+(onset olasılığı) 0,5-0,75'e düşebiliyor, parçalanma da benzer değerler veriyor. İki mod bu yüzden var:
+
+- **Güvenli (varsayılan)**: gerçek müziği bozmaz, şüphede notayı olduğu gibi bırakır. Aynı perdenin devamı yalnız
+  boşluksuz (< 30 ms) VE açıkça ataksızsa (< 0,3) birleşir; 16'lık süs kuralı da yalnız ataksız notada çalışır;
+  16'lıktan kısa ve ataksız kırıntılar atılır. Oktav: yalnız tek, yalıtılmış kaçamak (iki komşusu aynı oktavda,
+  iki adım içinde o register'a dönülmüyor) katlanır; gidip gelen oktav kalıpları ve gerçek sıçramalar kalır.
+  Aralık dışı notalar en yakın oktava katlanır.
+- **`--sade`**: daha okunaklı, az notalı taslak; ama gerçek tekrarları uzun notaya, gidip gelen oktavları tek
+  register'a, ataklı 16'lık tekrar/süsleri öncekine katabilir. Orta ataklı (< 0,7) bitişik aynı perdeler birleşir,
+  8'likten kısa ataksız notalar atılır, oktav Viterbi ile tüm dizide seçilir.
+
+Öneri: **ikisini de üret** (`--cikti` ile ayrı klasörlere), MIDI'leri kaydın yanında dinleyip pasaj pasaj kulakla seç.
+
 Raiden Shogun teması (orkestral, 161 sn, ayırmasız, bağlama düzeni, 130,5 BPM):
 
-| | önce | sonra |
-|---|---|---|
-| nota | 294 | 191 |
-| 1/16 süreli nota | %26 | %9 |
-| > 7 yarım ton sıçrama | 63 | 16 |
-| aynı perdenin ardışık tekrarı | 100 | 35 |
-| el konumu değişimi (4 yarım tonluk pencere) | 33 | 25 |
-| birden çok yerde çalınan perde | 8 / 22 | 5 / 22 |
+| | be2cc65 (temizliksiz) | güvenli | `--sade` |
+|---|---|---|---|
+| nota | 294 | 292 | 194 |
+| 1/16 süreli nota | %26 | %21 | %9 |
+| > 7 yarım ton sıçrama | 63 | 55 | 17 |
+| aynı perdenin ardışık tekrarı | 100 | 100 | 36 |
+| el konumu değişimi (4 yarım tonluk pencere) | 33 | 28 | 22 |
+| birden çok yerde çalınan perde | 8 / 22 | 2 / 22 | 7 / 22 |
 
-Perdeler yine Sol armonik minör dizisinde (Sol, Re, Do, La, Mi♭, Si♭, Fa# baskın). İlk 20 nota (süre 16'lık):
-- önce: Sol3:1 Sol3:8 Sol3:33 Sol3:4 Re#3:4 Sol3:4 La3:3 Re#3:2 Do4:6 Do4:2 Sol4:1 La4:4 La4:1 Re3:1 La3:1 La4:11 La4:3 Sol4:7 La4:15 Re4:4
-- sonra: Sol3:45 Re#3:4 Sol3:4 La3:3 Do4:7 Sol4:1 La4:4 La4:1 Re4:4 La4:13 La4:3 Sol4:8 La4:14 Re4:4 Sol4:1 Re4:4 Re#4:2 Do4:42 Do#4:4 Re#3:3
+Güvenli mod Raiden'de neredeyse hiç nota birleştirmez: buradaki tekrar/parçalanma adaylarının atağı hep orta
+düzeyde (ör. 16,8-21,6 sn'deki 9 Do4 parçası, atak 0,51-0,75); `--sade` bunları tek uzun Do4 yapar. Hangisinin
+doğru olduğu kulak işidir. İlk 20 nota (süre 16'lık):
+- güvenli: Sol3:1 Sol3:8 Sol3:33 Sol3:4 Re#3:4 Sol3:4 La3:3 Re#3:2 Do4:8 Sol4:1 La4:4 La4:1 Re3:3 La3:1 La4:13 La4:3 Sol4:7 La4:15 Re4:4 Sol4:1
+- sade: Sol3:45 Re#3:4 Sol3:4 La3:3 Do4:7 Sol4:1 La4:4 La4:1 Re4:4 La4:13 La4:3 Sol4:8 La4:14 Re4:4 Sol4:1 Re4:4 Re#4:2 Do4:42 Do#4:4 Re#3:3
 
-Ne yapıldı (`melodi.temizle`, `ritim.nicemle`, `enstruman.sigdir/parmakla`):
-- Kısa (8'likten kısa) ve ataksız (onset olasılığı düşük) notalar atılır; aynı perdenin bitişik, zayıf ataklı
-  parçaları birleştirilir (gerçek tekrar yeniden vurulur, atağı yüksektir → ayrı kalır). Örn. 10-11. ölçülerdeki
-  8 Do4 tek uzun notaya döndü.
-- Oktav: her nota için ±1 oktav, tüm dizi birlikte Viterbi ile seçilir (katlama cezası vs. 7 yarım tonu aşan
-  sıçrama); aralığa sığdırma da aynı yolla komşulara göre katlar.
+Her iki modda (`melodi`, `ritim`, `enstruman`):
+- Melodi ayıklama: notanın başlangıcı önceki notanın kuyruğuyla ≤ 4 kare (~46 ms) çakışsa da melodi sayılır
+  (legato geçişte gidip gelen notalar düşmesin).
 - Ritim: tek (8'lik dışı) 16'lık konumlara ceza → kayık başlangıçlar 8'liğe çekilir; sonraki notaya 2 adımdan kısa
-  boşluk doldurulur; iki komşusundan zayıf ya da öncekinin tekrarı olan 16'lık nota öncekine katılır.
+  boşluk doldurulur.
 - Parmaklama: tüm dizi Viterbi (durum = tel, perde, el konumu); maliyet el kayması + perdeli nota (açık tel tercih)
   + tel değişimi + yüksek konum; ikinci geçişte her perdeyi en sık çalındığı yerden başka yerde çalmak ceza öder.
-- Hâlâ taslak: hızlı pasajlarda süsler/16'lıklar kaybolabilir, gerçek oktav sıçramaları (≤2 nota) katlanabilir.
+- Hâlâ taslak: 132 BPM ve üstünde 16'lık aynı perde tekrarlarını tespit modeli ikişer birleştiriyor (temizlikten
+  önce); güvenli modda tek notalık oktav hataları ve kırıntılar kalabilir.
 
 Hat: ffmpeg ile yükleme → Basic Pitch (ONNX) → melodi ayıklama (harmonik süzme + Viterbi) → temizlik (süs, oktav,
 parçalanma) → tempo + 8'lik tercihli 16'lık ızgara → enstrüman aralığına sığdırma → (tel, perde) seçimi. Kod içinden: `notacikar.cikar(yol, "baglama", "kara")`; veri yapısı `notacikar/veri.py`.

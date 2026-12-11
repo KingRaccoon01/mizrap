@@ -79,29 +79,36 @@ def melodi_ayikla(notalar: list[HamNota], min_sure: float = 0.09, siddet_orani: 
         i, b = yol[t], t
         while t < T and yol[t] == i:
             t += 1
-        if i == -1 or abs(b - bas[i]) > 2 or (t - b) / FPS < min_sure:
+        # 4 kare (~46 ms) tolerans: legato geçişte önceki notanın kuyruğu yeni notanın atağını örtebilir
+        if i == -1 or abs(b - bas[i]) > 4 or (t - b) / FPS < min_sure:
             continue
         n = ns[i]
         cikti.append(HamNota(n.bas_sn, min(n.bit_sn, t / FPS), n.midi, n.siddet, n.atak))
     return cikti
 
 
-def temizle(notalar: list[HamNota], adim_sn: float, sus_atak: float = 0.35, devam_atak: float = 0.7,
-            oktav_cezasi: float = 6.0) -> list[HamNota]:
+# Güvenli (varsayılan) mod eşikleri: yalnız açık kanıtta değiştir, şüphede notayı olduğu gibi bırak. Gerçek seste
+# yeniden vurulan tekrarın atağı 0.5-0.75'e düşebiliyor (Raiden), bu yüzden devam sayılmak için atak bunun çok altında olmalı.
+GUVENLI_ATAK = 0.3
+
+
+def temizle(notalar: list[HamNota], adim_sn: float, sade: bool = False) -> list[HamNota]:
     """Ayıklanmış melodiyi çalınabilir hâle yaklaştırır (adim_sn = bir 16'lık, sn). Sırayla:
-    1. Süs/yanlış tespit: 8'likten kısa VE ataksız (onset olasılığı < sus_atak) notalar atılır; bunlar çoğunlukla
-       modelin onset'siz yakaladığı eşlik/harmonik kırıntılarıdır.
-    2. Oktav: model ve skyline sık oktav şaşırır. Her nota için ±1 oktav katlama Viterbi ile tüm dizi birlikte
-       seçilir: katlama oktav_cezasi öder, 7 yarım tonu aşan her sıçrama aşan kadar. Tek/iki notalık oktav
-       kaçamakları geri katlanır; uzun bir kesitin register değişimi (ceza kesit boyunca birikir) ve tek bir gerçek
-       oktav sıçraması (aşım 5 < ceza) korunur.
-    3. Parçalanma: aynı perdenin bitişik (boşluk < yarım 16'lık) ve zayıf ataklı (< devam_atak) devamı öncekine
-       eklenir. Gerçek tekrar yeniden vurulduğu için atağı yüksektir (sentetikte ~0.95) ve ayrı kalır."""
+    1. Süs/yanlış tespit: kısa VE ataksız notalar atılır (modelin onset'siz yakaladığı eşlik/harmonik kırıntıları).
+    2. Oktav: güvenli modda yalnız tek, yalıtılmış kaçamak (iki komşusu aynı oktavda, o register'a iki adım içinde
+       dönülmüyor) katlanır; gidip gelen oktav kalıpları korunur. sade=True: ±1 oktav Viterbi (oktav_duzelt, ceza 6),
+       gidip gelen gerçek sıçramaları da katlayabilir.
+    3. Parçalanma: aynı perdenin bitişik, zayıf ataklı devamı öncekine eklenir. Güvenli mod: boşluk < 30 ms ve
+       atak < GUVENLI_ATAK. sade=True: boşluk < yarım 16'lık, atak < 0.7 (gerçek sesteki orta ataklı tekrarları da yutar).
+    Ham veriden parçalanma/tekrar kesin ayrılamaz; güvenli mod şüphede tekrar bırakır, sade mod tek nota yapar."""
+    sus_sure, sus_atak, bosluk, devam_atak = (2 * adim_sn, 0.35, adim_sn / 2, 0.7) if sade else \
+        (adim_sn, GUVENLI_ATAK, 0.03, GUVENLI_ATAK)
+
     def birlestir(ns):
         cikti: list[HamNota] = []
         for n in ns:
             o = cikti[-1] if cikti else None
-            if o and o.midi == n.midi and n.bas_sn - o.bit_sn < adim_sn / 2 and n.atak < devam_atak:
+            if o and o.midi == n.midi and n.bas_sn - o.bit_sn < bosluk and n.atak < devam_atak:
                 o.bit_sn = max(o.bit_sn, n.bit_sn)
             else:
                 cikti.append(n)
@@ -109,10 +116,28 @@ def temizle(notalar: list[HamNota], adim_sn: float, sus_atak: float = 0.35, deva
 
     # birleştirme oktavdan önce de: aynı perdenin parçaları oktav kararında birbirini komşu sayıp kaymasın
     ns = birlestir([HamNota(n.bas_sn, n.bit_sn, n.midi, n.siddet, n.atak) for n in notalar
-                    if not (n.bit_sn - n.bas_sn < 2 * adim_sn and n.atak < sus_atak)])
-    for n, m in zip(ns, oktav_duzelt([n.midi for n in ns], oktav_cezasi)):
+                    if not (n.bit_sn - n.bas_sn < sus_sure and n.atak < sus_atak)])
+    perdeler = [n.midi for n in ns]
+    for n, m in zip(ns, oktav_duzelt(perdeler, 6.0) if sade else oktav_kacamak(perdeler)):
         n.midi = m
     return birlestir(ns)
+
+
+def oktav_kacamak(p: list[int]) -> list[int]:
+    """Yalnız tek, yalıtılmış oktav kaçamağını katlar: p[i] iki komşusundan da 7 yarım tondan uzak, komşular aynı
+    oktavda, ±12 katlanınca ikisine de ≤7 ve i±2'deki notalar p[i]'nin register'ında değil (gidip gelme yok)."""
+    q = list(p)
+    for i in range(1, len(p) - 1):
+        a, m, b = p[i - 1], p[i], p[i + 1]
+        if abs(a - b) > 7 or abs(m - a) <= 7 or abs(m - b) <= 7:
+            continue
+        if any(0 <= j < len(p) and abs(p[j] - m) <= 7 for j in (i - 2, i + 2)):
+            continue
+        for k in (-12, 12):
+            if abs(m + k - a) <= 7 and abs(m + k - b) <= 7:
+                q[i] = m + k
+                break
+    return q
 
 
 def oktav_duzelt(perdeler: list[int], ceza: float = 6.0, lo: int | None = None, hi: int | None = None) -> list[int]:

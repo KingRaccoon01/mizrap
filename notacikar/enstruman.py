@@ -66,10 +66,11 @@ def profil_al(enstruman: str, duzen: str | None = None) -> Profil:
     return PROFILLER[anahtar]
 
 
-def sigdir(notalar: list[Nota], profil: Profil, transpoze: int | None = None) -> int:
+def sigdir(notalar: list[Nota], profil: Profil, transpoze: int | None = None, sade: bool = False) -> int:
     """Notaları yerinde kaydırır, uygulanan genel kaydırmayı döndürür.
     transpoze verilmezse aralığa en çok notayı sokan oktav kaydırması seçilir (eşitlikte melodi ortası aralık
-    ortasına yakın olan); dışarıda kalan ya da komşularından oktav kaçamağı yapan notalar katlanır (oktav_duzelt)."""
+    ortasına yakın olan); dışarıda kalan notalar içeri katlanır. sade=True: komşularından oktav kaçamağı yapan
+    aralık içi notalar da katlanır (oktav_duzelt, gidip gelen gerçek sıçramaları da katlayabilir)."""
     lo, hi = profil.aralik
     if transpoze is None and notalar:
         ms = sorted(n.midi for n in notalar)
@@ -79,9 +80,9 @@ def sigdir(notalar: list[Nota], profil: Profil, transpoze: int | None = None) ->
             return sum(lo <= m + k <= hi for m in ms), -abs(orta + k - hedef)
         transpoze = max(range(-48, 49, 12), key=puan)
     transpoze = transpoze or 0
-    # Aralık dışı notalar içeri katlanır, hangi oktava katlanacağı komşulara göre dizi boyunca seçilir. Ceza temizle'deki
-    # 6'dan düşük: dar sapta büyük sıçrama çalınabilirliği bozar; yine de ≥3 notalık gerçek register değişimi kalır.
-    for n, m in zip(notalar, oktav_duzelt([n.midi + transpoze for n in notalar], 2.0, lo, hi)):
+    # sade: hangi oktava katlanacağı komşulara göre dizi boyunca seçilir; ceza temizle'deki 6'dan düşük (dar sapta büyük
+    # sıçrama çalınabilirliği bozar). Güvenli: devasa ceza = her nota yalnız aralığa en yakın oktava katlanır.
+    for n, m in zip(notalar, oktav_duzelt([n.midi + transpoze for n in notalar], 2.0 if sade else 1e6, lo, hi)):
         n.midi = m
     return transpoze
 
